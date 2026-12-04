@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+*.egg-info/
+
+# Re-downloadable or rebuildable artifacts
+data/raw/
+data/*.duckdb
+data/*.duckdb.wal
+
+# Trained model, registry and ensemble weights live in a separate private repository
+models_store/
+
+# Committed on purpose: data/predictions/ (public track record), site/, reports/

@@ -1,0 +1,9 @@
+season,weights
+2019,"{'logistic': 0.9, 'lightgbm': 0.0, 'dixon_coles': 0.1}"
+2020,"{'logistic': 0.8, 'lightgbm': 0.0, 'dixon_coles': 0.2}"
+2021,"{'logistic': 0.7, 'lightgbm': 0.05, 'dixon_coles': 0.25}"
+2022,"{'logistic': 0.8, 'lightgbm': 0.0, 'dixon_coles': 0.2}"
+2023,"{'logistic': 0.8, 'lightgbm': 0.05, 'dixon_coles': 0.15}"
+2024,"{'logistic': 0.85, 'lightgbm': 0.05, 'dixon_coles': 0.1}"
+2025,"{'logistic': 0.9, 'lightgbm': 0.0, 'dixon_coles': 0.1}"
+2026,"{'logistic': 0.85, 'lightgbm': 0.0, 'dixon_coles': 0.15}"

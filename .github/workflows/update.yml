@@ -1,0 +1,98 @@
+name: Update predictions
+
+on:
+  schedule:
+    - cron: "0 7 * * *"     # daily: grade finished games, retrain if there are new results, predict upcoming
+    - cron: "0 5 1 * *"     # monthly: full walk-forward backtest and refreshed ensemble weights
+  workflow_dispatch:
+    inputs:
+      full_backtest:
+        description: "Re-run the full backtest"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update
+  cancel-in-progress: false
+
+env:
+  MODELS_REPO: papisho/premier-league-predictor-models
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Require model store access
+        env:
+          KEY: ${{ secrets.MODELS_DEPLOY_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::error::MODELS_DEPLOY_KEY is not set. The trained model lives in a private repo; this workflow only runs on the original repository."
+            exit 1
+          fi
+
+      - name: Check out private model store
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.MODELS_REPO }}
+          ssh-key: ${{ secrets.MODELS_DEPLOY_KEY }}
+          path: models_store
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: |
+          pip install -r requirements.txt
+          pip install -e .
+
+      - name: Cache raw downloads
+        uses: actions/cache@v4
+        with:
+          path: data/raw
+          key: raw-${{ github.run_id }}
+          restore-keys: raw-
+
+      - name: Tests
+        run: pytest -q
+
+      - name: Update
+        run: |
+          if [ "${{ github.event.schedule }}" = "0 5 1 * *" ] || [ "${{ inputs.full_backtest }}" = "true" ]; then
+            python -m plpred update --full-backtest
+          else
+            python -m plpred update
+          fi
+
+      - name: Push model store (private)
+        working-directory: models_store
+        run: |
+          git config user.name "pl-predictor-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Model unchanged"
+          else
+            git commit -m "Model update $(date -u +'%Y-%m-%d %H:%M UTC')"
+            git push
+          fi
+
+      - name: Push predictions and reports (public)
+        run: |
+          git config user.name "pl-predictor-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/predictions site reports README.md
+          if git diff --cached --quiet; then
+            echo "No changes"
+          else
+            git commit -m "Update predictions $(date -u +'%Y-%m-%d %H:%M UTC')"
+            git push
+          fi

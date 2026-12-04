@@ -1,0 +1,5 @@
+market,metric,model,benchmark,benchmark_name,n
+over 2.5 goals,brier,0.2450,0.2411,bookmaker,2790
+over 2.5 goals,accuracy,0.5756,0.5738,bookmaker,2790
+both teams score,brier,0.2485,0.2491,historical rate,2790
+correct score,hit rate,0.1129,0.1129,always 1-1,2790

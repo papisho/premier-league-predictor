@@ -1,0 +1,319 @@
+"""End-to-end pipeline: ingest -> features -> grade -> retrain -> gate -> predict -> publish."""
+from __future__ import annotations
+
+import json
+import logging
+from datetime import datetime, timezone
+
+import joblib
+import numpy as np
+import pandas as pd
+
+from plpred import db, features, ingest, progress
+from plpred.availability import key_absences
+from plpred.config import MODELS_DIR, PREDICTION_LOG, ROOT, SITE_DIR, current_season_start, ensure_dirs
+from plpred.evaluate import backtest, markets_backtest
+from plpred.evaluate.metrics import rps, score_all
+from plpred.features import OUTCOMES
+from plpred.markets import align_grid, summarise
+from plpred.models import ENSEMBLE_COMPONENTS, FACTORIES, Ensemble
+from plpred.models.dixon_coles import DixonColes
+from plpred.models.ensemble import fit_weights
+from plpred.models.ensemble import walk_forward as ensemble_walk_forward
+
+log = logging.getLogger(__name__)
+
+REPORTS_DIR = ROOT / "reports"
+CURRENT_MODEL = MODELS_DIR / "current.joblib"
+REGISTRY = MODELS_DIR / "registry.json"
+WEIGHTS_FILE = MODELS_DIR / "ensemble_weights.json"
+
+BACKTEST_FROM = 2016   # component predictions start here (2016-18 were also used for tuning)
+REPORT_FROM = 2019     # headline numbers only use seasons never touched during tuning
+GATE_HOLDOUT = 50      # most recent completed matches used to sanity-check a new model
+GATE_TOLERANCE = 0.005  # candidate may be at most this much worse on RPS than the live record
+
+LOG_COLUMNS = [
+    "match_id", "season", "kickoff", "home", "away", "model_version", "predicted_at",
+    "p_h", "p_d", "p_a", "pick", "book_p_h", "book_p_d", "book_p_a",
+    "exp_home_goals", "exp_away_goals", "top_score", "top_score_p", "top_scores",
+    "p_home_or_draw", "p_away_or_draw", "p_home_or_away", "p_over25", "p_btts",
+    "home_absences", "away_absences",
+    "result", "fthg", "ftag", "graded_at", "rps", "correct", "book_rps", "book_correct",
+]
+
+
+def _now_utc() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+
+
+def _now_london() -> pd.Timestamp:
+    return pd.Timestamp.now(tz="Europe/London").tz_localize(None)
+
+
+def _completed(df: pd.DataFrame) -> pd.DataFrame:
+    return df[df["target"].notna() & (df["season"] >= backtest.TRAIN_FROM)].sort_values("kickoff")
+
+
+# ---------------------------------------------------------------- backtest
+
+def run_backtest() -> pd.DataFrame:
+    df = db.read_table("features")
+    seasons = list(range(BACKTEST_FROM, current_season_start() + 1))
+    preds = backtest.walk_forward(FACTORIES, df, seasons)
+    ens = ensemble_walk_forward(preds, ENSEMBLE_COMPONENTS, list(range(REPORT_FROM, seasons[-1] + 1)))
+    preds = pd.concat([preds, ens.drop(columns="weights")], ignore_index=True)
+    db.write_table("backtest_preds", preds)
+
+    report = preds[preds["season"] >= REPORT_FROM]
+    REPORTS_DIR.mkdir(exist_ok=True)
+    summary = backtest.summarise(report)
+    summary.to_csv(REPORTS_DIR / "backtest_summary.csv", index=False)
+    progress.append_backtest_history(summary)
+    backtest.summarise(report, by_season=True).to_csv(REPORTS_DIR / "backtest_by_season.csv", index=False)
+    ens[["season", "weights"]].drop_duplicates().to_csv(REPORTS_DIR / "ensemble_weights_by_season.csv", index=False)
+
+    _, markets = markets_backtest.run(df, list(range(REPORT_FROM, seasons[-1] + 1)))
+    markets.to_csv(REPORTS_DIR / "markets_backtest.csv", index=False, float_format="%.4f")
+
+    completed_seasons = preds[preds["season"] < current_season_start()]
+    weights = fit_weights(completed_seasons, ENSEMBLE_COMPONENTS)
+    ensure_dirs()
+    WEIGHTS_FILE.write_text(json.dumps(weights, indent=2))
+    log.info("production ensemble weights: %s", weights)
+    return summary
+
+
+# ---------------------------------------------------------------- training and promotion gate
+
+def _ensemble_weights() -> dict[str, float]:
+    if WEIGHTS_FILE.exists():
+        return json.loads(WEIGHTS_FILE.read_text())
+    return {name: 1 / len(ENSEMBLE_COMPONENTS) for name in ENSEMBLE_COMPONENTS}
+
+
+def build_ensemble() -> Ensemble:
+    return Ensemble({name: FACTORIES[name]() for name in ENSEMBLE_COMPONENTS}, _ensemble_weights())
+
+
+def _registry() -> list[dict]:
+    return json.loads(REGISTRY.read_text()) if REGISTRY.exists() else []
+
+
+def current_version() -> str | None:
+    promoted = [r for r in _registry() if r["promoted"]]
+    return promoted[-1]["version"] if promoted and CURRENT_MODEL.exists() else None
+
+
+def retrain() -> dict:
+    """Train a candidate on all completed matches, then decide whether it replaces the live model.
+
+    The gate trains a second copy without the last GATE_HOLDOUT matches and compares its RPS
+    on them against the RPS the live model actually achieved on those same matches, using
+    the frozen predictions in the log. Both numbers are genuinely out of sample.
+    """
+    data = _completed(db.read_table("features"))
+    holdout = data.tail(GATE_HOLDOUT)
+    probe = build_ensemble().fit(data.iloc[:-GATE_HOLDOUT])
+    cand_rps = rps(probe.predict_proba(holdout), holdout["target"].to_numpy(int))
+
+    live_rps, overlap = None, 0
+    if PREDICTION_LOG.exists() and current_version():
+        logged = pd.read_csv(PREDICTION_LOG)
+        logged = logged[logged["result"].notna() & logged["match_id"].isin(holdout["match_id"])]
+        overlap = len(logged)
+        if overlap >= 10:
+            y = logged["result"].map({k: i for i, k in enumerate(OUTCOMES)}).to_numpy(int)
+            live_rps = rps(logged[["p_h", "p_d", "p_a"]].to_numpy(), y)
+
+    if current_version() is None:
+        promote, reason = True, "no live model yet"
+    elif live_rps is None:
+        promote, reason = True, f"only {overlap} logged predictions to compare against"
+    else:
+        promote = cand_rps <= live_rps + GATE_TOLERANCE
+        reason = f"candidate {cand_rps:.4f} vs live {live_rps:.4f} on {overlap} matches"
+
+    version = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    entry = {
+        "version": version, "trained_at": _now_utc(), "n_train": int(len(data)),
+        "last_match": str(data["kickoff"].max()), "weights": _ensemble_weights(),
+        "gate_holdout_rps": round(cand_rps, 5), "gate_live_rps": None if live_rps is None else round(live_rps, 5),
+        "promoted": bool(promote), "reason": reason,
+    }
+    if promote:
+        model = build_ensemble().fit(data)
+        model.version = version
+        ensure_dirs()
+        joblib.dump(model, CURRENT_MODEL)
+    REGISTRY.parent.mkdir(parents=True, exist_ok=True)
+    REGISTRY.write_text(json.dumps(_registry() + [entry], indent=2))
+    log.info("retrain: promoted=%s (%s)", promote, reason)
+    return entry
+
+
+def load_current() -> Ensemble:
+    if not CURRENT_MODEL.exists():
+        raise FileNotFoundError("No trained model. Run `plpred retrain` first.")
+    return joblib.load(CURRENT_MODEL)
+
+
+# ---------------------------------------------------------------- predictions log
+
+TEXT_COLUMNS = ["match_id", "home", "away", "model_version", "predicted_at", "pick", "top_score",
+                "top_scores", "home_absences", "away_absences", "result", "graded_at"]
+
+
+def _read_log() -> pd.DataFrame:
+    if PREDICTION_LOG.exists():
+        df = pd.read_csv(PREDICTION_LOG, parse_dates=["kickoff"], dtype={c: object for c in TEXT_COLUMNS})
+        return df.reindex(columns=LOG_COLUMNS)
+    return pd.DataFrame(columns=LOG_COLUMNS)
+
+
+def _write_log(df: pd.DataFrame) -> None:
+    PREDICTION_LOG.parent.mkdir(parents=True, exist_ok=True)
+    df = df.reindex(columns=LOG_COLUMNS).sort_values(["kickoff", "home"])
+    df.to_csv(PREDICTION_LOG, index=False, float_format="%.4f")
+
+
+def predict_upcoming() -> pd.DataFrame:
+    """Predict every upcoming fixture. Predictions for games that have kicked off are frozen:
+    they are never overwritten, which keeps the public track record honest."""
+    df = db.read_table("features")
+    upcoming = df[df["is_fixture"] & (df["kickoff"] > _now_london())].copy()
+    existing = _read_log()
+    if upcoming.empty:
+        log.info("no upcoming fixtures")
+        return existing
+
+    model = load_current()
+    probs = model.predict_proba(upcoming)
+    dc: DixonColes = model.components["dixon_coles"]
+    grids = [align_grid(g, p) for g, p in zip(dc.grids(upcoming), probs)]
+
+    absences = pd.DataFrame()
+    if db.table_exists("fpl_players"):
+        absences = key_absences(db.read_table("fpl_players")).set_index("team")
+
+    def absent(team: str) -> str:
+        if absences.empty or team not in absences.index:
+            return ""
+        row = absences.loc[team]
+        return row["absent_names"] if row["absent_key_players"] else ""
+
+    rows = []
+    for (_, m), p, grid in zip(upcoming.iterrows(), probs, grids):
+        rows.append({
+            "match_id": m["match_id"], "season": m["season"], "kickoff": m["kickoff"],
+            "home": m["home"], "away": m["away"],
+            "model_version": getattr(model, "version", "unknown"), "predicted_at": _now_utc(),
+            "p_h": p[0], "p_d": p[1], "p_a": p[2], "pick": OUTCOMES[int(np.argmax(p))],
+            "book_p_h": m["book_p_h"], "book_p_d": m["book_p_d"], "book_p_a": m["book_p_a"],
+            "home_absences": absent(m["home"]), "away_absences": absent(m["away"]),
+            **summarise(grid),
+        })
+    fresh = pd.DataFrame(rows)
+    _write_log(merge_predictions(existing, fresh, _now_london()))
+    return fresh
+
+
+def merge_predictions(existing: pd.DataFrame, fresh: pd.DataFrame, now: pd.Timestamp) -> pd.DataFrame:
+    """Fresh predictions replace earlier ones only for games that have not kicked off yet."""
+    fresh = fresh[pd.to_datetime(fresh["kickoff"]) > now]
+    kicked_off = pd.to_datetime(existing["kickoff"]) <= now
+    keep = existing[kicked_off | ~existing["match_id"].isin(fresh["match_id"])]
+    return pd.concat([keep, fresh], ignore_index=True) if not keep.empty else fresh.reset_index(drop=True)
+
+
+def grade() -> pd.DataFrame:
+    """Attach final results to logged predictions. Matches are joined on season + teams, so a
+    prediction still gets graded if the game was rescheduled to a different date."""
+    logged = _read_log()
+    if logged.empty:
+        return logged
+    results = db.read_table("matches")[["season", "home", "away", "ftr", "fthg", "ftag"]]
+    merged = logged.merge(results, on=["season", "home", "away"], how="left", suffixes=("", "_new"))
+    todo = merged["result"].isna() & merged["ftr"].notna()
+    if todo.any():
+        y = merged.loc[todo, "ftr"].map({k: i for i, k in enumerate(OUTCOMES)}).to_numpy(int)
+        p = merged.loc[todo, ["p_h", "p_d", "p_a"]].to_numpy(float)
+        b = merged.loc[todo, ["book_p_h", "book_p_d", "book_p_a"]].to_numpy(float)
+        merged.loc[todo, "result"] = merged.loc[todo, "ftr"]
+        merged.loc[todo, "fthg"] = merged.loc[todo, "fthg_new"]
+        merged.loc[todo, "ftag"] = merged.loc[todo, "ftag_new"]
+        merged.loc[todo, "graded_at"] = _now_utc()
+        merged.loc[todo, "rps"] = [rps(p[i:i + 1], y[i:i + 1]) for i in range(len(y))]
+        merged.loc[todo, "correct"] = (p.argmax(axis=1) == y).astype(int)
+        has_book = ~np.isnan(b).any(axis=1)
+        merged.loc[todo, "book_rps"] = [rps(b[i:i + 1], y[i:i + 1]) if has_book[i] else np.nan for i in range(len(y))]
+        merged.loc[todo, "book_correct"] = np.where(has_book, (np.nan_to_num(b).argmax(axis=1) == y), np.nan)
+        log.info("graded %d predictions", int(todo.sum()))
+    _write_log(merged)
+    return merged[LOG_COLUMNS]
+
+
+def track_record(logged: pd.DataFrame | None = None) -> dict:
+    logged = _read_log() if logged is None else logged
+    done = logged[logged["result"].notna()]
+    if done.empty:
+        return {"n": 0}
+    y = done["result"].map({k: i for i, k in enumerate(OUTCOMES)}).to_numpy(int)
+    model = score_all(done[["p_h", "p_d", "p_a"]].to_numpy(float), y)
+    book = done.dropna(subset=["book_p_h"])
+    yb = book["result"].map({k: i for i, k in enumerate(OUTCOMES)}).to_numpy(int)
+    return {
+        "n": model["n"], "model": model,
+        "bookmaker": score_all(book[["book_p_h", "book_p_d", "book_p_a"]].to_numpy(float), yb) if len(book) else None,
+    }
+
+
+def publish() -> None:
+    """Static JSON for the website (Streamlit reads the CSVs directly; a custom frontend can use these)."""
+    SITE_DIR.mkdir(parents=True, exist_ok=True)
+    logged = _read_log()
+    upcoming = logged[logged["result"].isna() & (pd.to_datetime(logged["kickoff"]) > _now_london())]
+    payload = json.loads(upcoming.to_json(orient="records", date_format="iso"))
+    (SITE_DIR / "predictions.json").write_text(json.dumps(
+        {"generated_at": _now_utc(), "model_version": current_version(), "matches": payload}, indent=2))
+    (SITE_DIR / "track_record.json").write_text(json.dumps(
+        {"generated_at": _now_utc(), **track_record(logged)}, indent=2))
+    if CURRENT_MODEL.exists():
+        team_ratings().to_csv(SITE_DIR / "ratings.csv", index=False, float_format="%.4f")
+    progress.write_all(_registry(), logged)
+
+
+def team_ratings() -> pd.DataFrame:
+    """Current-season teams: Dixon-Coles attack/defence from the live model plus latest Elo."""
+    df = db.read_table("features")
+    season = df[df["season"] == df["season"].max()]
+    long = pd.concat([
+        season[["kickoff", "home", "elo_home"]].set_axis(["kickoff", "team", "elo"], axis=1),
+        season[["kickoff", "away", "elo_away"]].set_axis(["kickoff", "team", "elo"], axis=1),
+    ]).sort_values("kickoff")
+    elo = long.groupby("team")["elo"].last()
+    dc = load_current().components["dixon_coles"].ratings().set_index("team")
+    out = dc.reindex(elo.index).join(elo).reset_index()
+    return out.sort_values("strength", ascending=False)
+
+
+# ---------------------------------------------------------------- one-shot
+
+def _has_new_results() -> bool:
+    history = _registry()
+    if not history or current_version() is None:
+        return True
+    last_trained = history[-1]["last_match"]
+    return str(_completed(db.read_table("features"))["kickoff"].max()) != last_trained
+
+
+def update(full_backtest: bool = False) -> dict:
+    counts = ingest.run()
+    features.run()
+    grade()
+    if full_backtest or not WEIGHTS_FILE.exists():
+        run_backtest()
+    entry = retrain() if full_backtest or _has_new_results() else {"skipped": "no new results since last training"}
+    fresh = predict_upcoming()
+    publish()
+    return {"ingested": counts, "retrain": entry, "predicted": int(len(fresh))}
