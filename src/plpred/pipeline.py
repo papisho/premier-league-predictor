@@ -385,7 +385,8 @@ def publish() -> None:
         elif open_gw is not None:
             predicted_gw = open_gw
 
-    upcoming = logged[logged["result"].isna() & (pd.to_datetime(logged["kickoff"]) > _now_london())]
+    # Site "upcoming" = ungraded open-GW matches (still shown after kickoff until graded).
+    upcoming = logged[logged["result"].isna()].copy()
     if open_gw is not None and "gameweek" in upcoming.columns:
         upcoming = upcoming[upcoming["gameweek"] == open_gw]
     payload = json.loads(upcoming.to_json(orient="records", date_format="iso"))

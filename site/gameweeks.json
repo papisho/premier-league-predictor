@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-05T21:16:49+00:00",
+  "generated_at": "2026-12-05T21:42:03+00:00",
   "season": 2026,
   "open_gameweek": 14,
   "predicted_gameweek": 14,
@@ -240,6 +240,8 @@
           "p_home_or_draw": 0.5812,
           "p_away_or_draw": 0.697,
           "p_home_or_away": 0.7218,
+          "p_under25": 0.5317,
+          "p_under15": 0.2686,
           "exp_home_goals": 1.1627,
           "exp_away_goals": 1.3788,
           "top_scores": "1-1 (13%), 0-1 (10%), 1-2 (9%)",
@@ -249,7 +251,7 @@
           "home_absences": "Delap, McAtee",
           "away_absences": "Dunk, Yalcouy\u00e9",
           "model_version": "20261204T230516Z",
-          "predicted_at": "2026-12-04T23:49:01+00:00"
+          "predicted_at": "2026-12-05T15:59:56+00:00"
         },
         {
           "match_id": "20261205_Brentford_Man City",
@@ -268,6 +270,8 @@
           "p_home_or_draw": 0.4951,
           "p_away_or_draw": 0.7269,
           "p_home_or_away": 0.778,
+          "p_under25": 0.4091,
+          "p_under15": 0.1864,
           "exp_home_goals": 1.2841,
           "exp_away_goals": 1.7529,
           "top_scores": "1-2 (11%), 1-1 (10%), 0-1 (8%)",
@@ -275,7 +279,7 @@
           "book_p_d": 0.243,
           "book_p_a": 0.4702,
           "model_version": "20261204T230516Z",
-          "predicted_at": "2026-12-04T23:49:01+00:00"
+          "predicted_at": "2026-12-05T15:59:56+00:00"
         },
         {
           "match_id": "20261206_Everton_Fulham",
@@ -294,6 +298,8 @@
           "p_home_or_draw": 0.6631,
           "p_away_or_draw": 0.6316,
           "p_home_or_away": 0.7053,
+          "p_under25": 0.6239,
+          "p_under15": 0.349,
           "exp_home_goals": 1.1413,
           "exp_away_goals": 1.047,
           "top_scores": "1-1 (14%), 0-0 (12%), 0-1 (12%)",
@@ -303,7 +309,7 @@
           "home_absences": "Tarkowski",
           "away_absences": "Bobb",
           "model_version": "20261204T230516Z",
-          "predicted_at": "2026-12-04T23:49:01+00:00"
+          "predicted_at": "2026-12-05T15:59:56+00:00"
         },
         {
           "match_id": "20261206_Newcastle_Sunderland",
@@ -322,6 +328,8 @@
           "p_home_or_draw": 0.7811,
           "p_away_or_draw": 0.4983,
           "p_home_or_away": 0.7206,
+          "p_under25": 0.5308,
+          "p_under15": 0.2646,
           "exp_home_goals": 1.5945,
           "exp_away_goals": 0.96,
           "top_scores": "1-1 (13%), 1-0 (11%), 2-0 (10%)",
@@ -330,7 +338,7 @@
           "book_p_a": 0.2158,
           "away_absences": "E.Le F\u00e9e, Xhaka, Meunier, Ballard",
           "model_version": "20261204T230516Z",
-          "predicted_at": "2026-12-04T23:49:01+00:00"
+          "predicted_at": "2026-12-05T15:59:56+00:00"
         },
         {
           "match_id": "20261206_Tottenham_Arsenal",
@@ -349,6 +357,8 @@
           "p_home_or_draw": 0.4809,
           "p_away_or_draw": 0.7719,
           "p_home_or_away": 0.7472,
+          "p_under25": 0.5459,
+          "p_under15": 0.2835,
           "exp_home_goals": 0.909,
           "exp_away_goals": 1.573,
           "top_scores": "1-1 (12%), 0-1 (12%), 0-2 (11%)",
@@ -358,7 +368,7 @@
           "home_absences": "Tel",
           "away_absences": "Saka",
           "model_version": "20261204T230516Z",
-          "predicted_at": "2026-12-04T23:49:01+00:00"
+          "predicted_at": "2026-12-05T15:59:56+00:00"
         }
       ]
     },

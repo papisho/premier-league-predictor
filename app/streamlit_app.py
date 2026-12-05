@@ -558,9 +558,9 @@ def gw_matches_frame(log: pd.DataFrame, gameweek: int) -> pd.DataFrame:
 
 
 def remaining_frame(log: pd.DataFrame, gameweek: int, favourite: str) -> pd.DataFrame:
-    now = pd.Timestamp.now(tz="Europe/London").tz_localize(None)
+    """Ungraded matches in this GW — stay visible through kickoff until the result is graded."""
     gw = gw_matches_frame(log, gameweek)
-    rem = gw[gw["result"].isna() & (gw["kickoff"] > now)] if not gw.empty else gw
+    rem = gw[gw["result"].isna()] if not gw.empty else gw
     return _pin_favourite(rem, favourite)
 
 
@@ -621,18 +621,23 @@ def page_gameweek(
             match_card(row, favourite, graded=True)
         return rows
 
-    # current
+    # current — keep cards until graded (including in-play after kickoff)
     remaining = remaining_frame(log, selected_gw, favourite)
+    if remaining.empty and (log.empty or "gameweek" not in log.columns or log["gameweek"].isna().all()):
+        st.warning(
+            "Gameweek tags are missing on the prediction log, so this week cannot be listed yet. "
+            "They refresh with the next pipeline publish."
+        )
+        return remaining
     if remaining.empty:
-        # Prefer already-predicted next slate; otherwise waiting state.
-        if open_gw is not None and selected_gw == open_gw:
+        played = _pin_favourite(gw_matches_frame(log, selected_gw), favourite)
+        if open_gw is not None and selected_gw == open_gw and not played.empty and played["result"].notna().all():
             st.info(
-                f"All Gameweek {selected_gw} matches are finished or locked. "
-                "Predictions for the next gameweek appear after grading completes."
+                f"All Gameweek {selected_gw} matches are graded. "
+                "Predictions for the next gameweek appear after the pipeline unlocks it."
             )
-            played = _pin_favourite(gw_matches_frame(log, selected_gw), favourite)
             for _, row in played.iterrows():
-                match_card(row, favourite, graded=pd.notna(row.get("result")))
+                match_card(row, favourite, graded=True)
             return played
         st.info("No remaining fixtures with predictions for this gameweek.")
         return remaining
