@@ -348,6 +348,9 @@ def publish() -> None:
         {"generated_at": _now_utc(), **track_record(logged)}, indent=2))
     if CURRENT_MODEL.exists():
         team_ratings().to_csv(SITE_DIR / "ratings.csv", index=False, float_format="%.4f")
+    # Headlines for the site right column; failures write an empty payload and never abort publish.
+    from plpred.ingest import news as news_ingest
+    news_ingest.write_news()
     progress.write_all(_registry(), logged)
 
 

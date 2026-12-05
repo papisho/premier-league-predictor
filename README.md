@@ -99,7 +99,8 @@ Every retraining run is recorded, including candidates the promotion gate reject
   immutable prediction logging, and automated grading.
 - **Data engineering:** five data sources with different team spellings, malformed historical CSVs,
   and sources that go down without warning, all handled without breaking the pipeline.
-- **Product:** a public website showing predictions, a track record and progress.
+- **Product:** a public website showing predictions, a matchweek strength strip, league news,
+  a track record and progress.
 
 ## Engineering notes
 
@@ -158,6 +159,7 @@ flowchart TD
 | [xGTables](https://www.xgtables.io/understat-data/) (Understat CSVs) | Historical match xG 2017–2025; free |
 | [football-data.org](https://www.football-data.org) | Fixture/result backup (free API token) |
 | [ClubElo](http://clubelo.com) | Cross-check for the in-house Elo; optional |
+| [Premier League news](https://www.premierleague.com/en/news/) (attempted) / [BBC Sport PL RSS](https://feeds.bbci.co.uk/sport/football/premier-league/rss.xml) | Site headlines only (title, summary, link, image); cached to `site/news.json` in the daily pipeline. Full articles stay on the source sites. |
 
 ## Tech stack
 
