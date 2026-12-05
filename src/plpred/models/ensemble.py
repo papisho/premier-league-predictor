@@ -27,6 +27,25 @@ def fit_weights(preds: pd.DataFrame, components: list[str], step: float = 0.05) 
     return {m: round(float(w), 4) for m, w in zip(components, best)}
 
 
+def select_components(preds: pd.DataFrame, candidates: list[str], max_k: int = 3) -> list[str]:
+    """Pick up to max_k candidates whose weighted blend has the best RPS on preds."""
+    available = [c for c in candidates if c in set(preds["model"])]
+    if not available:
+        return []
+    best_names, best_score = available[:1], 1e9
+    for k in range(1, min(max_k, len(available)) + 1):
+        for combo in itertools.combinations(available, k):
+            w = fit_weights(preds, list(combo))
+            wide = {m: preds[preds["model"] == m].set_index("match_id") for m in combo}
+            ids = sorted(set.intersection(*(set(v.index) for v in wide.values())))
+            stack = np.stack([wide[m].loc[ids, ["p_h", "p_d", "p_a"]].to_numpy() for m in combo])
+            y = wide[combo[0]].loc[ids, "target"].to_numpy(int)
+            score = rps(np.tensordot(list(w.values()), stack, 1), y)
+            if score < best_score:
+                best_score, best_names = score, list(combo)
+    return best_names
+
+
 def walk_forward(preds: pd.DataFrame, components: list[str], test_seasons: list[int]) -> pd.DataFrame:
     """For each test season, weights come only from earlier seasons' backtest predictions."""
     out = []

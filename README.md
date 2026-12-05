@@ -37,7 +37,7 @@ Hyperparameters were tuned on 2016-18, so these 2019+ seasons are untouched test
 | Elo only | 0.2049 | 0.991 | 52.6% |
 | Historical base rates | 0.2340 | 1.073 | 43.4% |
 
-_2,790 matches, updated 2026-12-04._
+_2,790 matches, updated 2026-12-05._
 <!-- RESULTS:END -->
 
 ![Model comparison](reports/figures/model_rps.png)
@@ -155,7 +155,8 @@ flowchart TD
 |---|---|
 | [football-data.co.uk](https://www.football-data.co.uk/englandm.php) | Results, match stats and odds since 2000-01, current-season xG, weekly fixtures |
 | [Fantasy Premier League API](https://fantasy.premierleague.com/api/bootstrap-static/) | Fixture fallback, injuries and suspensions (snapshotted every run) |
-| [Understat](https://understat.com) | Historical xG; optional |
+| [xGTables](https://www.xgtables.io/understat-data/) (Understat CSVs) | Historical match xG 2017–2025; free |
+| [football-data.org](https://www.football-data.org) | Fixture/result backup (free API token) |
 | [ClubElo](http://clubelo.com) | Cross-check for the in-house Elo; optional |
 
 ## Tech stack
@@ -206,10 +207,12 @@ pytest
 - [x] Daily automated pipeline with promotion gate
 - [x] Website
 - [x] Correct score, double chance, over/under, BTTS
-- [ ] Public deployment
-- [ ] Historical xG features once a reliable free source is back
-- [ ] Injury feature from accumulated FPL snapshots
-- [ ] Draw-specific modelling (the weakest outcome in calibration)
+- [ ] Public deployment (Streamlit Cloud)
+- [x] Historical xG **data** backfilled (2017–2025); not yet in production features (no RPS gain)
+- [x] Draw-model experiments (hierarchical / recalibrated); no RPS gain vs logistic yet
+- [x] Closing-line benchmark + lagged movement experiment (movement not used in production)
+- [ ] Injury feature from accumulated FPL snapshots (~4–8 weeks)
+- [ ] Revisit xG / draw modelling when more evidence appears
 
 ## Author
 

@@ -16,6 +16,8 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("features", help="rebuild the feature table")
     sub.add_parser("backtest", help="walk-forward backtest of every model; writes reports/")
     sub.add_parser("retrain", help="train a candidate and promote it if it passes the gate")
+    sub.add_parser("train-candidate", help="train improved ensemble to candidate.joblib without replacing live")
+    sub.add_parser("promote-candidate", help="promote candidate.joblib to live (after weekend grading)")
     sub.add_parser("predict", help="predict upcoming fixtures into the prediction log")
     sub.add_parser("grade", help="attach results to past predictions")
     sub.add_parser("publish", help="write site/*.json")
@@ -36,6 +38,10 @@ def main(argv: list[str] | None = None) -> None:
         print(pipeline.run_backtest().round(4).to_string(index=False))
     elif args.command == "retrain":
         print(json.dumps(pipeline.retrain(), indent=2))
+    elif args.command == "train-candidate":
+        print(json.dumps(pipeline.train_candidate(), indent=2))
+    elif args.command == "promote-candidate":
+        print(json.dumps(pipeline.promote_candidate(), indent=2))
     elif args.command == "predict":
         fresh = pipeline.predict_upcoming()
         cols = ["kickoff", "home", "away", "p_h", "p_d", "p_a", "pick", "top_score"]

@@ -65,6 +65,8 @@ jobs:
         run: pytest -q
 
       - name: Update
+        env:
+          FOOTBALL_DATA_ORG_TOKEN: ${{ secrets.FOOTBALL_DATA_ORG_TOKEN }}
         run: |
           if [ "${{ github.event.schedule }}" = "0 5 1 * *" ] || [ "${{ inputs.full_backtest }}" = "true" ]; then
             python -m plpred update --full-backtest

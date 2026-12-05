@@ -27,13 +27,16 @@ def build(matches: pd.DataFrame, fixtures: pd.DataFrame) -> pd.DataFrame:
     games["home_promoted"] = [promoted(t, s) for t, s in zip(games["home"], games["season"])]
     games["away_promoted"] = [promoted(t, s) for t, s in zip(games["away"], games["season"])]
 
-    games = odds.add_features(games)
+    games = odds.add_lagged_movement(odds.add_features(games))
     games["target"] = games["ftr"].map({k: i for i, k in enumerate(OUTCOMES)})
     return games
 
 
 FEATURE_COLUMNS_BASE = ["elo_home", "elo_away", "elo_diff", "home_promoted", "away_promoted"]
 ODDS_FEATURES = ["book_p_h", "book_p_d", "book_p_a", "book_p_over25"]
+# home_move_l5 / away_move_l5 are computed for research and the closing-line
+# benchmark, but walk-forward tests showed they did not improve RPS, so they are
+# not in the production feature list.
 
 
 def form_columns(df: pd.DataFrame) -> list[str]:
@@ -42,23 +45,35 @@ def form_columns(df: pd.DataFrame) -> list[str]:
 
 
 MIN_COVERAGE = 0.5
+# Historical xG is ingested (2017+) and stored on matches, but walk-forward tests
+# showed rolling xG form did not beat the previous feature set on 2019+ RPS.
+# Keep the gate strict so those columns stay out of production until a future
+# experiment proves a gain (e.g. a dedicated post-2017 model).
+XG_MIN_COVERAGE = 0.5
+XG_MIN_COUNT = 2000
 
 
 def feature_columns(train: pd.DataFrame, use_odds: bool = True) -> list[str]:
     """Columns a model may use, given its training rows.
 
-    A feature that is mostly missing in training (e.g. xG, which only exists for recent
-    seasons) gets imputed almost everywhere, and the few real values then look like
-    extreme outliers at prediction time. Such columns are dropped until coverage improves.
+    Sparse features are dropped until they have enough non-null training values that
+    median imputation and scaling stay well-behaved at prediction time.
     """
     cols = FEATURE_COLUMNS_BASE + form_columns(train)
     for side in ("home", "away"):
         cols.append(f"{side}_gd_l5")
     if use_odds:
         cols += ODDS_FEATURES
-    cols = list(dict.fromkeys(cols))
+    cols = list(dict.fromkeys(c for c in cols if c in train.columns))
     coverage = train[cols].notna().mean()
-    return [c for c in cols if coverage[c] >= MIN_COVERAGE]
+    counts = train[cols].notna().sum()
+
+    def keep(col: str) -> bool:
+        if "xg" in col:
+            return bool(coverage[col] >= XG_MIN_COVERAGE and counts[col] >= XG_MIN_COUNT)
+        return bool(coverage[col] >= MIN_COVERAGE)
+
+    return [c for c in cols if keep(c)]
 
 
 def add_derived(df: pd.DataFrame) -> pd.DataFrame:

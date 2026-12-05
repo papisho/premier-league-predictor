@@ -16,17 +16,20 @@ from plpred.evaluate import backtest, markets_backtest
 from plpred.evaluate.metrics import rps, score_all
 from plpred.features import OUTCOMES
 from plpred.markets import align_grid, summarise
-from plpred.models import ENSEMBLE_COMPONENTS, FACTORIES, Ensemble
+from plpred.models import ENSEMBLE_CANDIDATES, ENSEMBLE_COMPONENTS, FACTORIES, Ensemble
 from plpred.models.dixon_coles import DixonColes
-from plpred.models.ensemble import fit_weights
+from plpred.models.ensemble import fit_weights, select_components
 from plpred.models.ensemble import walk_forward as ensemble_walk_forward
 
 log = logging.getLogger(__name__)
 
 REPORTS_DIR = ROOT / "reports"
 CURRENT_MODEL = MODELS_DIR / "current.joblib"
+CANDIDATE_MODEL = MODELS_DIR / "candidate.joblib"
 REGISTRY = MODELS_DIR / "registry.json"
 WEIGHTS_FILE = MODELS_DIR / "ensemble_weights.json"
+COMPONENTS_FILE = MODELS_DIR / "ensemble_components.json"
+BASELINE_SUMMARY = REPORTS_DIR / "backtest_summary_baseline.csv"
 
 BACKTEST_FROM = 2016   # component predictions start here (2016-18 were also used for tuning)
 REPORT_FROM = 2019     # headline numbers only use seasons never touched during tuning
@@ -57,11 +60,58 @@ def _completed(df: pd.DataFrame) -> pd.DataFrame:
 
 # ---------------------------------------------------------------- backtest
 
+def _closing_line_benchmark(df: pd.DataFrame) -> dict | None:
+    """Score opening vs closing bookmaker probabilities where both exist (tougher bar)."""
+    cols = ["close_p_h", "close_p_d", "close_p_a", "book_p_h", "book_p_d", "book_p_a", "target"]
+    if any(c not in df.columns for c in cols):
+        return None
+    sub = df.dropna(subset=cols)
+    sub = sub[sub["season"] >= REPORT_FROM]
+    if sub.empty:
+        return None
+    y = sub["target"].to_numpy(int)
+    return {
+        "n": int(len(sub)),
+        "opening_rps": rps(sub[["book_p_h", "book_p_d", "book_p_a"]].to_numpy(), y),
+        "closing_rps": rps(sub[["close_p_h", "close_p_d", "close_p_a"]].to_numpy(), y),
+    }
+
+
+def _write_improvement_comparison(summary: pd.DataFrame) -> None:
+    REPORTS_DIR.mkdir(exist_ok=True)
+    if not BASELINE_SUMMARY.exists():
+        summary.to_csv(BASELINE_SUMMARY, index=False)
+    baseline = pd.read_csv(BASELINE_SUMMARY).set_index("model")
+    current = summary.set_index("model")
+    rows = []
+    for model in current.index.intersection(baseline.index):
+        rows.append({
+            "model": model,
+            "baseline_rps": baseline.loc[model, "rps"],
+            "current_rps": current.loc[model, "rps"],
+            "delta_rps": current.loc[model, "rps"] - baseline.loc[model, "rps"],
+            "baseline_accuracy": baseline.loc[model, "accuracy"],
+            "current_accuracy": current.loc[model, "accuracy"],
+        })
+    for model in current.index.difference(baseline.index):
+        rows.append({
+            "model": model, "baseline_rps": np.nan, "current_rps": current.loc[model, "rps"],
+            "delta_rps": np.nan, "baseline_accuracy": np.nan,
+            "current_accuracy": current.loc[model, "accuracy"],
+        })
+    pd.DataFrame(rows).sort_values("current_rps").to_csv(
+        REPORTS_DIR / "improvement_comparison.csv", index=False, float_format="%.5f"
+    )
+
+
 def run_backtest() -> pd.DataFrame:
     df = db.read_table("features")
     seasons = list(range(BACKTEST_FROM, current_season_start() + 1))
     preds = backtest.walk_forward(FACTORIES, df, seasons)
-    ens = ensemble_walk_forward(preds, ENSEMBLE_COMPONENTS, list(range(REPORT_FROM, seasons[-1] + 1)))
+
+    completed_for_select = preds[(preds["season"] >= REPORT_FROM) & (preds["season"] < current_season_start())]
+    components = select_components(completed_for_select, ENSEMBLE_CANDIDATES, max_k=3) or list(ENSEMBLE_COMPONENTS)
+    ens = ensemble_walk_forward(preds, components, list(range(REPORT_FROM, seasons[-1] + 1)))
     preds = pd.concat([preds, ens.drop(columns="weights")], ignore_index=True)
     db.write_table("backtest_preds", preds)
 
@@ -72,28 +122,46 @@ def run_backtest() -> pd.DataFrame:
     progress.append_backtest_history(summary)
     backtest.summarise(report, by_season=True).to_csv(REPORTS_DIR / "backtest_by_season.csv", index=False)
     ens[["season", "weights"]].drop_duplicates().to_csv(REPORTS_DIR / "ensemble_weights_by_season.csv", index=False)
+    _write_improvement_comparison(summary)
+
+    closing = _closing_line_benchmark(df[df["target"].notna()])
+    if closing:
+        pd.DataFrame([closing]).to_csv(REPORTS_DIR / "closing_line_benchmark.csv", index=False, float_format="%.5f")
+        log.info("closing-line benchmark: %s", closing)
 
     _, markets = markets_backtest.run(df, list(range(REPORT_FROM, seasons[-1] + 1)))
     markets.to_csv(REPORTS_DIR / "markets_backtest.csv", index=False, float_format="%.4f")
 
     completed_seasons = preds[preds["season"] < current_season_start()]
-    weights = fit_weights(completed_seasons, ENSEMBLE_COMPONENTS)
+    weights = fit_weights(completed_seasons, components)
     ensure_dirs()
+    COMPONENTS_FILE.write_text(json.dumps(components, indent=2))
     WEIGHTS_FILE.write_text(json.dumps(weights, indent=2))
-    log.info("production ensemble weights: %s", weights)
+    log.info("production ensemble components=%s weights=%s", components, weights)
     return summary
 
 
 # ---------------------------------------------------------------- training and promotion gate
 
+def _ensemble_components() -> list[str]:
+    if COMPONENTS_FILE.exists():
+        return json.loads(COMPONENTS_FILE.read_text())
+    return list(ENSEMBLE_COMPONENTS)
+
+
 def _ensemble_weights() -> dict[str, float]:
+    components = _ensemble_components()
     if WEIGHTS_FILE.exists():
-        return json.loads(WEIGHTS_FILE.read_text())
-    return {name: 1 / len(ENSEMBLE_COMPONENTS) for name in ENSEMBLE_COMPONENTS}
+        weights = json.loads(WEIGHTS_FILE.read_text())
+        if set(weights) == set(components):
+            return weights
+    return {name: 1 / len(components) for name in components}
 
 
 def build_ensemble() -> Ensemble:
-    return Ensemble({name: FACTORIES[name]() for name in ENSEMBLE_COMPONENTS}, _ensemble_weights())
+    components = _ensemble_components()
+    weights = _ensemble_weights()
+    return Ensemble({name: FACTORIES[name]() for name in components}, weights)
 
 
 def _registry() -> list[dict]:
@@ -292,9 +360,70 @@ def team_ratings() -> pd.DataFrame:
         season[["kickoff", "away", "elo_away"]].set_axis(["kickoff", "team", "elo"], axis=1),
     ]).sort_values("kickoff")
     elo = long.groupby("team")["elo"].last()
-    dc = load_current().components["dixon_coles"].ratings().set_index("team")
+    model = load_current()
+    if "dixon_coles" in model.components:
+        dc_model = model.components["dixon_coles"]
+    else:
+        dc_model = DixonColes().fit(_completed(df))
+    dc = dc_model.ratings().set_index("team")
     out = dc.reindex(elo.index).join(elo).reset_index()
     return out.sort_values("strength", ascending=False)
+
+
+def train_candidate() -> dict:
+    """Train the improved ensemble into candidate.joblib without replacing the live model.
+
+    Plan C: keep the live model until this weekend's locked predictions are graded.
+    """
+    data = _completed(db.read_table("features"))
+    model = build_ensemble().fit(data)
+    version = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    model.version = f"candidate-{version}"
+    ensure_dirs()
+    joblib.dump(model, CANDIDATE_MODEL)
+    meta = {
+        "version": model.version,
+        "trained_at": _now_utc(),
+        "n_train": int(len(data)),
+        "last_match": str(data["kickoff"].max()),
+        "components": _ensemble_components(),
+        "weights": _ensemble_weights(),
+        "promoted": False,
+        "reason": "candidate only; promote after weekend grading (plan C)",
+    }
+    (MODELS_DIR / "candidate_meta.json").write_text(json.dumps(meta, indent=2))
+    log.info("saved candidate %s (live model unchanged)", model.version)
+    return meta
+
+
+def promote_candidate() -> dict:
+    """Replace the live model with the saved candidate. Call only after weekend grading."""
+    if not CANDIDATE_MODEL.exists():
+        raise FileNotFoundError("No candidate.joblib. Run train_candidate / backtest first.")
+    ensure_dirs()
+    model = joblib.load(CANDIDATE_MODEL)
+    version = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    model.version = version
+    joblib.dump(model, CURRENT_MODEL)
+    entry = {
+        "version": version,
+        "trained_at": _now_utc(),
+        "n_train": None,
+        "last_match": None,
+        "weights": _ensemble_weights(),
+        "gate_holdout_rps": None,
+        "gate_live_rps": None,
+        "promoted": True,
+        "reason": "manual promote_candidate after weekend grading",
+    }
+    if (MODELS_DIR / "candidate_meta.json").exists():
+        meta = json.loads((MODELS_DIR / "candidate_meta.json").read_text())
+        entry["n_train"] = meta.get("n_train")
+        entry["last_match"] = meta.get("last_match")
+        entry["reason"] = f"promoted candidate {meta.get('version')}"
+    REGISTRY.write_text(json.dumps(_registry() + [entry], indent=2))
+    log.info("promoted candidate to live model %s", version)
+    return entry
 
 
 # ---------------------------------------------------------------- one-shot

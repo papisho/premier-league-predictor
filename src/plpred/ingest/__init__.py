@@ -9,7 +9,7 @@ import logging
 import pandas as pd
 
 from plpred import db
-from plpred.ingest import clubelo, football_data, fpl, understat
+from plpred.ingest import clubelo, football_data, football_data_org, fpl, understat
 
 log = logging.getLogger(__name__)
 
@@ -44,6 +44,7 @@ def run(skip_optional: bool = False) -> dict[str, int]:
         fpl_fx, fpl_players = fpl.load()
 
     matches = merge_xg(matches, xg)
+    org = football_data_org.load_matches() if not skip_optional else pd.DataFrame()
     if not fixtures.empty:
         fixtures = fixtures[~fixtures["match_id"].isin(matches["match_id"])]
     elif not fpl_fx.empty:
@@ -54,6 +55,7 @@ def run(skip_optional: bool = False) -> dict[str, int]:
         upcoming["season"] = matches["season"].max()
         upcoming["match_id"] = upcoming["date"].dt.strftime("%Y%m%d") + "_" + upcoming["home"] + "_" + upcoming["away"]
         fixtures = upcoming[["match_id", "season", "date", "kickoff", "home", "away"]].head(10)
+    fixtures = football_data_org.enrich_fixtures(fixtures, org)
 
     if matches.empty:
         raise RuntimeError("No match results ingested")
@@ -64,7 +66,10 @@ def run(skip_optional: bool = False) -> dict[str, int]:
     counts = {"matches": len(matches), "fixtures": len(fixtures)}
 
     # An outage of an optional source must not wipe the copy saved by a previous run.
-    optional = {"understat_xg": xg, "clubelo": elo, "fpl_fixtures": fpl_fx, "fpl_players": fpl_players}
+    optional = {
+        "understat_xg": xg, "clubelo": elo, "fpl_fixtures": fpl_fx, "fpl_players": fpl_players,
+        "football_data_org": org,
+    }
     for name, df in optional.items():
         if not df.empty:
             db.write_table(name, df)

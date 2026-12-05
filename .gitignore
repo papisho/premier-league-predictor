@@ -4,6 +4,7 @@ __pycache__/
 .pytest_cache/
 .ipynb_checkpoints/
 *.egg-info/
+.env
 
 # Re-downloadable or rebuildable artifacts
 data/raw/
