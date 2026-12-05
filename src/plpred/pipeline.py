@@ -9,7 +9,7 @@ import joblib
 import numpy as np
 import pandas as pd
 
-from plpred import db, features, ingest, progress
+from plpred import db, features, gameweek as gwmod, ingest, progress
 from plpred.availability import key_absences
 from plpred.config import MODELS_DIR, PREDICTION_LOG, ROOT, SITE_DIR, current_season_start, ensure_dirs
 from plpred.evaluate import backtest, markets_backtest
@@ -37,7 +37,7 @@ GATE_HOLDOUT = 50      # most recent completed matches used to sanity-check a ne
 GATE_TOLERANCE = 0.005  # candidate may be at most this much worse on RPS than the live record
 
 LOG_COLUMNS = [
-    "match_id", "season", "kickoff", "home", "away", "model_version", "predicted_at",
+    "match_id", "season", "kickoff", "home", "away", "gameweek", "model_version", "predicted_at",
     "p_h", "p_d", "p_a", "pick", "book_p_h", "book_p_d", "book_p_a",
     "exp_home_goals", "exp_away_goals", "top_score", "top_score_p", "top_scores",
     "p_home_or_draw", "p_away_or_draw", "p_home_or_away", "p_over25", "p_under25", "p_under15", "p_btts",
@@ -245,14 +245,47 @@ def _write_log(df: pd.DataFrame) -> None:
     df.to_csv(PREDICTION_LOG, index=False, float_format="%.4f")
 
 
+def _fpl_tables() -> tuple[pd.DataFrame, pd.DataFrame]:
+    fx = db.read_table("fpl_fixtures") if db.table_exists("fpl_fixtures") else pd.DataFrame()
+    events = db.read_table("fpl_events") if db.table_exists("fpl_events") else pd.DataFrame()
+    return fx, events
+
+
+def backfill_prediction_gameweeks() -> pd.DataFrame:
+    """Fill missing gameweek on the public log from FPL fixtures."""
+    logged = _read_log()
+    fpl_fx, _ = _fpl_tables()
+    updated = gwmod.backfill_log_gameweeks(logged, fpl_fx)
+    before_na = int(logged["gameweek"].isna().sum()) if "gameweek" in logged.columns and not logged.empty else -1
+    after_na = int(updated["gameweek"].isna().sum()) if not updated.empty else 0
+    if before_na < 0 or after_na < before_na or list(logged.columns) != list(updated.columns):
+        _write_log(updated)
+        log.info("backfilled gameweek on prediction log (%s missing -> %s)", before_na, after_na)
+    return updated
+
+
 def predict_upcoming() -> pd.DataFrame:
-    """Predict every upcoming fixture. Predictions for games that have kicked off are frozen:
-    they are never overwritten, which keeps the public track record honest."""
+    """Predict remaining fixtures in the open gameweek only.
+
+    Predictions for games that have kicked off are frozen. Future gameweeks are not
+    scored until the open week is fully graded.
+    """
+    existing = backfill_prediction_gameweeks()
+    fpl_fx, events = _fpl_tables()
+    open_gw = gwmod.resolve_open_gameweek(events, fpl_fx, existing)
+    if open_gw is None:
+        log.info("no open gameweek to predict")
+        return existing
+
     df = db.read_table("features")
     upcoming = df[df["is_fixture"] & (df["kickoff"] > _now_london())].copy()
-    existing = _read_log()
+    if "gameweek" in upcoming.columns:
+        upcoming = upcoming[upcoming["gameweek"] == open_gw]
+    else:
+        log.warning("features lack gameweek; refusing to predict all future fixtures")
+        upcoming = upcoming.head(0)
     if upcoming.empty:
-        log.info("no upcoming fixtures")
+        log.info("no remaining fixtures in open gameweek %s", open_gw)
         return existing
 
     model = load_current()
@@ -275,6 +308,7 @@ def predict_upcoming() -> pd.DataFrame:
         rows.append({
             "match_id": m["match_id"], "season": m["season"], "kickoff": m["kickoff"],
             "home": m["home"], "away": m["away"],
+            "gameweek": int(m["gameweek"]) if pd.notna(m.get("gameweek")) else open_gw,
             "model_version": getattr(model, "version", "unknown"), "predicted_at": _now_utc(),
             "p_h": p[0], "p_d": p[1], "p_a": p[2], "pick": OUTCOMES[int(np.argmax(p))],
             "book_p_h": m["book_p_h"], "book_p_d": m["book_p_d"], "book_p_a": m["book_p_a"],
@@ -283,6 +317,7 @@ def predict_upcoming() -> pd.DataFrame:
         })
     fresh = pd.DataFrame(rows)
     _write_log(merge_predictions(existing, fresh, _now_london()))
+    log.info("predicted %d fixtures for gameweek %s", len(fresh), open_gw)
     return fresh
 
 
@@ -339,11 +374,43 @@ def track_record(logged: pd.DataFrame | None = None) -> dict:
 def publish() -> None:
     """Static JSON for the website (Streamlit reads the CSVs directly; a custom frontend can use these)."""
     SITE_DIR.mkdir(parents=True, exist_ok=True)
-    logged = _read_log()
+    logged = backfill_prediction_gameweeks()
+    fpl_fx, events = _fpl_tables()
+    open_gw = gwmod.resolve_open_gameweek(events, fpl_fx, logged)
+    predicted_gw = None
+    if not logged.empty and "gameweek" in logged.columns:
+        ungraded = logged[logged["result"].isna() & logged["gameweek"].notna()]
+        if not ungraded.empty:
+            predicted_gw = int(ungraded["gameweek"].min())
+        elif open_gw is not None:
+            predicted_gw = open_gw
+
     upcoming = logged[logged["result"].isna() & (pd.to_datetime(logged["kickoff"]) > _now_london())]
+    if open_gw is not None and "gameweek" in upcoming.columns:
+        upcoming = upcoming[upcoming["gameweek"] == open_gw]
     payload = json.loads(upcoming.to_json(orient="records", date_format="iso"))
     (SITE_DIR / "predictions.json").write_text(json.dumps(
-        {"generated_at": _now_utc(), "model_version": current_version(), "matches": payload}, indent=2))
+        {
+            "generated_at": _now_utc(),
+            "model_version": current_version(),
+            "open_gameweek": open_gw,
+            "matches": payload,
+        },
+        indent=2,
+    ))
+    season = int(current_season_start())
+    if not logged.empty and "season" in logged.columns and logged["season"].notna().any():
+        season = int(logged["season"].max())
+    gw_payload = gwmod.build_gameweeks_payload(
+        season=season,
+        open_gw=open_gw,
+        predicted_gw=predicted_gw,
+        events=events,
+        fpl_fx=fpl_fx,
+        logged=logged,
+        generated_at=_now_utc(),
+    )
+    (SITE_DIR / "gameweeks.json").write_text(json.dumps(gw_payload, indent=2, default=str))
     (SITE_DIR / "track_record.json").write_text(json.dumps(
         {"generated_at": _now_utc(), **track_record(logged)}, indent=2))
     if CURRENT_MODEL.exists():

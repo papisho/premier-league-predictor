@@ -1,6 +1,6 @@
 """Ingest every source into DuckDB.
 
-Tables written: matches, fixtures, understat_xg, clubelo, fpl_fixtures, fpl_players.
+Tables written: matches, fixtures, understat_xg, clubelo, fpl_fixtures, fpl_players, fpl_events.
 """
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import logging
 import pandas as pd
 
 from plpred import db
+from plpred.gameweek import attach_gameweek
 from plpred.ingest import clubelo, football_data, football_data_org, fpl, understat
 
 log = logging.getLogger(__name__)
@@ -36,12 +37,12 @@ def run(skip_optional: bool = False) -> dict[str, int]:
 
     xg = pd.DataFrame(columns=["date", "home", "away", "us_hxg", "us_axg"])
     elo = pd.DataFrame(columns=["team", "date_from", "date_to", "clubelo"])
-    fpl_fx, fpl_players = pd.DataFrame(), pd.DataFrame()
+    fpl_fx, fpl_players, fpl_events = pd.DataFrame(), pd.DataFrame(), pd.DataFrame()
     if not skip_optional:
         xg = understat.load_xg()
         current_teams = sorted(set(matches.loc[matches["season"] == matches["season"].max(), "home"]))
         elo = clubelo.load_ratings(current_teams)
-        fpl_fx, fpl_players = fpl.load()
+        fpl_fx, fpl_players, fpl_events = fpl.load()
 
     matches = merge_xg(matches, xg)
     org = football_data_org.load_matches() if not skip_optional else pd.DataFrame()
@@ -54,13 +55,24 @@ def run(skip_optional: bool = False) -> dict[str, int]:
         upcoming["date"] = upcoming["kickoff"].dt.normalize()
         upcoming["season"] = matches["season"].max()
         upcoming["match_id"] = upcoming["date"].dt.strftime("%Y%m%d") + "_" + upcoming["home"] + "_" + upcoming["away"]
-        fixtures = upcoming[["match_id", "season", "date", "kickoff", "home", "away"]].head(10)
+        fixtures = upcoming[["match_id", "season", "date", "kickoff", "home", "away", "gameweek"]].copy()
     fixtures = football_data_org.enrich_fixtures(fixtures, org)
+    fixtures = attach_gameweek(fixtures, fpl_fx, org)
+    # Also tag current-season results so open-GW grading can use match tables if needed.
+    if not fpl_fx.empty:
+        season_mask = matches["season"] == matches["season"].max()
+        tagged = attach_gameweek(matches.loc[season_mask].copy(), fpl_fx, org)
+        matches = matches.copy()
+        if "gameweek" not in matches.columns:
+            matches["gameweek"] = pd.Series(pd.NA, index=matches.index, dtype="Int64")
+        matches.loc[season_mask, "gameweek"] = tagged["gameweek"].to_numpy()
 
     if matches.empty:
         raise RuntimeError("No match results ingested")
     if fixtures.empty:
         fixtures = matches.head(0)
+        if "gameweek" not in fixtures.columns:
+            fixtures["gameweek"] = pd.Series(dtype="Int64")
     db.write_table("matches", matches)
     db.write_table("fixtures", fixtures)
     counts = {"matches": len(matches), "fixtures": len(fixtures)}
@@ -68,7 +80,7 @@ def run(skip_optional: bool = False) -> dict[str, int]:
     # An outage of an optional source must not wipe the copy saved by a previous run.
     optional = {
         "understat_xg": xg, "clubelo": elo, "fpl_fixtures": fpl_fx, "fpl_players": fpl_players,
-        "football_data_org": org,
+        "fpl_events": fpl_events, "football_data_org": org,
     }
     for name, df in optional.items():
         if not df.empty:

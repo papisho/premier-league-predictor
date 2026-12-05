@@ -1,6 +1,7 @@
 """Feature table for every completed match and upcoming fixture."""
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 from plpred import db
@@ -14,8 +15,11 @@ def build(matches: pd.DataFrame, fixtures: pd.DataFrame) -> pd.DataFrame:
     games = pd.concat(
         [matches.assign(is_fixture=False), fixtures.assign(is_fixture=True)], ignore_index=True
     ).sort_values(["kickoff", "home"]).reset_index(drop=True)
-    for col in ["fthg", "ftag", "hs", "as_", "hst", "ast", "hxg", "axg"]:
-        games[col] = pd.to_numeric(games[col], errors="coerce")
+    for col in ["fthg", "ftag", "hs", "as_", "hst", "ast", "hxg", "axg", "hy", "ay", "hr", "ar"]:
+        if col in games.columns:
+            games[col] = pd.to_numeric(games[col], errors="coerce")
+        else:
+            games[col] = np.nan
 
     games = games.join(elo.compute(games))
     games["elo_diff"] = games["elo_home"] - games["elo_away"]

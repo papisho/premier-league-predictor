@@ -6,26 +6,40 @@ import numpy as np
 import pandas as pd
 
 WINDOWS = (5, 10)
-ROLL_STATS = ["points", "gf", "ga", "shots_f", "shots_a", "sot_f", "sot_a", "xgf", "xga"]
+ROLL_STATS = [
+    "points", "gf", "ga", "shots_f", "shots_a", "sot_f", "sot_a", "xgf", "xga",
+    "yellows", "reds",
+]
 VENUE_STATS = ["points", "gf", "ga"]
 
 
 def team_long(games: pd.DataFrame) -> pd.DataFrame:
     """One row per team per match, from that team's perspective."""
     base = games[["match_id", "season", "kickoff"]]
+    # Card columns are optional on sparse fixture rows; treat missing as NaN.
+    def _card(col: str) -> pd.Series:
+        if col in games.columns:
+            return pd.to_numeric(games[col], errors="coerce")
+        return pd.Series(np.nan, index=games.index)
+
+    hy, ay, hr, ar = _card("hy"), _card("ay"), _card("hr"), _card("ar")
     home = base.assign(
         team=games["home"], opp=games["away"], is_home=1,
         gf=games["fthg"], ga=games["ftag"], shots_f=games["hs"], shots_a=games["as_"],
         sot_f=games["hst"], sot_a=games["ast"], xgf=games["hxg"], xga=games["axg"],
+        yellows=hy, reds=hr,
     )
     away = base.assign(
         team=games["away"], opp=games["home"], is_home=0,
         gf=games["ftag"], ga=games["fthg"], shots_f=games["as_"], shots_a=games["hs"],
         sot_f=games["ast"], sot_a=games["hst"], xgf=games["axg"], xga=games["hxg"],
+        yellows=ay, reds=ar,
     )
     long = pd.concat([home, away], ignore_index=True)
     gd = long["gf"] - long["ga"]
     long["points"] = np.select([gd > 0, gd == 0, gd < 0], [3.0, 1.0, 0.0], default=np.nan)
+    for col in ("yellows", "reds"):
+        long[col] = pd.to_numeric(long[col], errors="coerce")
     return long.sort_values(["team", "kickoff"]).reset_index(drop=True)
 
 

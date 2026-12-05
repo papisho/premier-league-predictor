@@ -26,14 +26,14 @@ def _get(url: str):
     return resp.json()
 
 
-def load() -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Returns (fixtures, players). Both are empty if the API is unreachable."""
+def load() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Returns (fixtures, players, events). All empty if the API is unreachable."""
     try:
         boot = _get(BOOTSTRAP_URL)
         fixtures = _get(FIXTURES_URL)
     except (requests.RequestException, ValueError) as exc:
         log.warning("FPL API unavailable (%s)", type(exc).__name__)
-        return pd.DataFrame(), pd.DataFrame()
+        return pd.DataFrame(), pd.DataFrame(), pd.DataFrame()
 
     teams = {t["id"]: canonical(t["name"]) for t in boot["teams"]}
     fx = pd.DataFrame([
@@ -47,6 +47,18 @@ def load() -> tuple[pd.DataFrame, pd.DataFrame]:
             "away_difficulty": f["team_a_difficulty"],
         }
         for f in fixtures
+    ])
+
+    events = pd.DataFrame([
+        {
+            "gameweek": e["id"],
+            "name": e.get("name") or f"Gameweek {e['id']}",
+            "deadline_utc": pd.Timestamp(e["deadline_time"]) if e.get("deadline_time") else pd.NaT,
+            "is_current": bool(e.get("is_current")),
+            "is_next": bool(e.get("is_next")),
+            "finished": bool(e.get("finished")),
+        }
+        for e in boot.get("events", [])
     ])
 
     snapshot_at = datetime.now(timezone.utc).replace(microsecond=0)
@@ -69,4 +81,4 @@ def load() -> tuple[pd.DataFrame, pd.DataFrame]:
     snap_dir = RAW_DIR / "fpl_snapshots"
     snap_dir.mkdir(parents=True, exist_ok=True)
     players.to_csv(snap_dir / f"players_{snapshot_at:%Y%m%dT%H%M}.csv", index=False)
-    return fx, players
+    return fx, players, events

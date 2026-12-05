@@ -24,6 +24,7 @@ LOG = ROOT / "data" / "predictions" / "log.csv"
 REPORTS = ROOT / "reports"
 SITE = ROOT / "site"
 NEWS = SITE / "news.json"
+GAMEWEEKS = SITE / "gameweeks.json"
 
 st.set_page_config(
     page_title="PL Predictor",
@@ -353,6 +354,16 @@ def load_news() -> dict:
         return {}
 
 
+@st.cache_data(ttl=600)
+def load_gameweeks() -> dict:
+    if not GAMEWEEKS.exists():
+        return {}
+    try:
+        return json.loads(GAMEWEEKS.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
 def _theme_base() -> str:
     """Resolved Streamlit theme: 'light' or 'dark' (system is already resolved)."""
     try:
@@ -427,11 +438,47 @@ def bet_chip_html(kind: str, bet: Bet | None) -> str:
     )
 
 
-def match_card(row: pd.Series, favourite: str) -> None:
-    pick = {"H": row["home"], "D": "Draw", "A": row["away"]}[row["pick"]]
+def _pin_favourite(df: pd.DataFrame, favourite: str) -> pd.DataFrame:
+    if df.empty or favourite == "(none)":
+        return df
+    return pd.concat([
+        df[(df.home == favourite) | (df.away == favourite)],
+        df[(df.home != favourite) & (df.away != favourite)],
+    ])
+
+
+def _fmt_kickoff(value) -> str:
+    ts = pd.Timestamp(value)
+    if pd.isna(ts):
+        return "Kickoff TBC"
+    return ts.strftime("%a %d %b %Y, %H:%M UK time")
+
+
+def match_card(row: pd.Series, favourite: str, *, graded: bool = False) -> None:
+    has_pick = pd.notna(row.get("pick")) and str(row.get("pick")) in {"H", "D", "A"}
+    pick = {"H": row["home"], "D": "Draw", "A": row["away"]}[row["pick"]] if has_pick else "—"
     star = " ★" if favourite in (row["home"], row["away"]) else ""
-    kickoff = row["kickoff"].strftime("%a %d %b %Y, %H:%M UK time")
-    best, risk = select_bets(row)
+    kickoff = _fmt_kickoff(row["kickoff"])
+    best, risk = select_bets(row) if has_pick and pd.notna(row.get("p_h")) else (None, None)
+
+    result_banner = ""
+    if graded and pd.notna(row.get("result")):
+        score = ""
+        if pd.notna(row.get("fthg")) and pd.notna(row.get("ftag")):
+            score = f" · {int(row['fthg'])}-{int(row['ftag'])}"
+        correct = row.get("correct")
+        if pd.notna(correct):
+            verdict = "Correct" if int(correct) == 1 else "Wrong"
+            tone = "#1B7F4E" if int(correct) == 1 else "#C8102E"
+        else:
+            verdict = "Graded"
+            tone = "var(--muted)"
+        result_banner = (
+            f'<p class="match-kickoff" style="color:{tone};font-weight:600;">'
+            f"{html.escape(verdict)}{html.escape(score)} · result {html.escape(str(row['result']))}</p>"
+        )
+
+    strip = prob_strip_html(row) if pd.notna(row.get("p_h")) else ""
 
     with st.container(border=True):
         st.markdown(
@@ -439,70 +486,161 @@ def match_card(row: pd.Series, favourite: str) -> None:
             <div class="match-header">
               <p class="match-title">{html.escape(f"{row['home']} vs {row['away']}{star}")}</p>
               <p class="match-kickoff">{html.escape(kickoff)}</p>
+              {result_banner}
             </div>
-            {prob_strip_html(row)}
+            {strip}
             """,
             unsafe_allow_html=True,
         )
 
-        metrics_col, bets_col = st.columns([3, 1.15], gap="medium")
-        with metrics_col:
-            c1, c2 = st.columns(2)
-            c3, c4 = st.columns(2)
-            c1.metric("Pick", pick)
-            c2.metric(f"Likeliest score ({row['top_score_p']:.0%})", row["top_score"])
-            c3.metric("Over 2.5 goals", f"{row['p_over25']:.0%}")
-            c4.metric("Both teams score", f"{row['p_btts']:.0%}")
-        with bets_col:
-            st.markdown(
-                f'<div class="bet-stack">{bet_chip_html("best", best)}{bet_chip_html("risk", risk)}</div>',
-                unsafe_allow_html=True,
-            )
+        if pd.notna(row.get("p_h")):
+            metrics_col, bets_col = st.columns([3, 1.15], gap="medium")
+            with metrics_col:
+                c1, c2 = st.columns(2)
+                c3, c4 = st.columns(2)
+                c1.metric("Pick", pick)
+                if graded and pd.notna(row.get("correct")):
+                    c1.caption("Right" if int(row["correct"]) == 1 else "Wrong")
+                c2.metric(f"Likeliest score ({row['top_score_p']:.0%})", row["top_score"])
+                c3.metric("Over 2.5 goals", f"{row['p_over25']:.0%}")
+                c4.metric("Both teams score", f"{row['p_btts']:.0%}")
+            with bets_col:
+                if not graded:
+                    st.markdown(
+                        f'<div class="bet-stack">{bet_chip_html("best", best)}{bet_chip_html("risk", risk)}</div>',
+                        unsafe_allow_html=True,
+                    )
+                elif pd.notna(row.get("rps")):
+                    st.metric("RPS", f"{float(row['rps']):.3f}")
 
-        with st.expander("More markets and the bookmaker view"):
-            d1, d2, d3 = st.columns(3)
-            d1.metric(f"{row['home']} or draw", f"{row['p_home_or_draw']:.0%}")
-            d2.metric(f"{row['away']} or draw", f"{row['p_away_or_draw']:.0%}")
-            d3.metric("Either team wins", f"{row['p_home_or_away']:.0%}")
-            st.write(
-                f"Expected goals: **{row['home']} {row['exp_home_goals']:.2f} - "
-                f"{row['exp_away_goals']:.2f} {row['away']}**. Top scorelines: {row['top_scores']}"
-            )
-            if pd.notna(row.get("book_p_h")):
-                st.caption("Bookmaker implied probabilities (margin removed)")
-                st.markdown(prob_strip_html(row, "book_p_"), unsafe_allow_html=True)
-            for side in ("home", "away"):
-                if isinstance(row.get(f"{side}_absences"), str) and row[f"{side}_absences"]:
-                    st.write(f"Key absences for {row[side]} (FPL): {row[f'{side}_absences']}")
-
-
-def upcoming_frame(log: pd.DataFrame, favourite: str) -> pd.DataFrame:
-    now = pd.Timestamp.now(tz="Europe/London").tz_localize(None)
-    upcoming = log[log["result"].isna() & (log["kickoff"] > now)] if not log.empty else log
-    if upcoming.empty:
-        return upcoming
-    if favourite != "(none)":
-        upcoming = pd.concat([
-            upcoming[(upcoming.home == favourite) | (upcoming.away == favourite)],
-            upcoming[(upcoming.home != favourite) & (upcoming.away != favourite)],
-        ])
-    return upcoming
+            with st.expander("More markets and the bookmaker view"):
+                d1, d2, d3 = st.columns(3)
+                d1.metric(f"{row['home']} or draw", f"{row['p_home_or_draw']:.0%}")
+                d2.metric(f"{row['away']} or draw", f"{row['p_away_or_draw']:.0%}")
+                d3.metric("Either team wins", f"{row['p_home_or_away']:.0%}")
+                if pd.notna(row.get("exp_home_goals")):
+                    st.write(
+                        f"Expected goals: **{row['home']} {row['exp_home_goals']:.2f} - "
+                        f"{row['exp_away_goals']:.2f} {row['away']}**. Top scorelines: {row.get('top_scores', '')}"
+                    )
+                if pd.notna(row.get("book_p_h")):
+                    st.caption("Bookmaker implied probabilities (margin removed)")
+                    st.markdown(prob_strip_html(row, "book_p_"), unsafe_allow_html=True)
+                for side in ("home", "away"):
+                    if isinstance(row.get(f"{side}_absences"), str) and row[f"{side}_absences"]:
+                        st.write(f"Key absences for {row[side]} (FPL): {row[f'{side}_absences']}")
 
 
-def page_predictions(upcoming: pd.DataFrame, favourite: str) -> None:
-    if upcoming.empty:
-        st.info(
-            "No upcoming fixtures right now. Predictions appear once the next round's "
-            "fixtures and odds are published."
+def fixture_card(row: dict | pd.Series, favourite: str) -> None:
+    home = row["home"] if isinstance(row, dict) else row["home"]
+    away = row["away"] if isinstance(row, dict) else row["away"]
+    kick = row.get("kickoff") if isinstance(row, dict) else row.get("kickoff")
+    star = " ★" if favourite in (home, away) else ""
+    with st.container(border=True):
+        st.markdown(
+            f"""
+            <div class="match-header">
+              <p class="match-title">{html.escape(f"{home} vs {away}{star}")}</p>
+              <p class="match-kickoff">{html.escape(_fmt_kickoff(kick))}</p>
+            </div>
+            """,
+            unsafe_allow_html=True,
         )
-        return
+        st.caption("Fixtures only — probabilities unlock after the previous gameweek ends.")
+
+
+def gw_matches_frame(log: pd.DataFrame, gameweek: int) -> pd.DataFrame:
+    if log.empty or "gameweek" not in log.columns:
+        return log.head(0)
+    out = log[log["gameweek"] == gameweek].copy()
+    out["kickoff"] = pd.to_datetime(out["kickoff"], errors="coerce")
+    return out.sort_values("kickoff")
+
+
+def remaining_frame(log: pd.DataFrame, gameweek: int, favourite: str) -> pd.DataFrame:
+    now = pd.Timestamp.now(tz="Europe/London").tz_localize(None)
+    gw = gw_matches_frame(log, gameweek)
+    rem = gw[gw["result"].isna() & (gw["kickoff"] > now)] if not gw.empty else gw
+    return _pin_favourite(rem, favourite)
+
+
+def page_gameweek(
+    *,
+    log: pd.DataFrame,
+    favourite: str,
+    selected_gw: int,
+    open_gw: int | None,
+    gw_meta: dict,
+) -> pd.DataFrame:
+    """Render past / current / future GW. Returns the match frame used for the right-rail chart."""
+    blocks = {int(b["gameweek"]): b for b in gw_meta.get("gameweeks", []) if b.get("gameweek") is not None}
+    block = blocks.get(selected_gw, {})
+    status = block.get("status")
+    if status is None and open_gw is not None:
+        status = "past" if selected_gw < open_gw else ("current" if selected_gw == open_gw else "future")
+    elif status is None:
+        status = "future"
+
     meta = json.loads((SITE / "predictions.json").read_text()) if (SITE / "predictions.json").exists() else {}
     st.caption(
-        f"Model version {meta.get('model_version', '?')}, updated {meta.get('generated_at', '?')}. "
+        f"Gameweek {selected_gw} · model {meta.get('model_version', '?')} · "
+        f"updated {meta.get('generated_at', gw_meta.get('generated_at', '?'))}. "
         "Predictions lock at kickoff and are never edited afterwards."
     )
-    for _, row in upcoming.iterrows():
-        match_card(row, favourite)
+
+    if status == "future":
+        prior = (open_gw if open_gw is not None else selected_gw - 1)
+        st.info(f"Predictions available after Gameweek {prior} ends.")
+        fixtures = block.get("matches") or []
+        if favourite != "(none)":
+            fixtures = sorted(
+                fixtures,
+                key=lambda m: 0 if favourite in (m.get("home"), m.get("away")) else 1,
+            )
+        if not fixtures:
+            st.caption("No fixtures listed for this gameweek yet.")
+            return pd.DataFrame()
+        for m in fixtures:
+            fixture_card(m, favourite)
+        return pd.DataFrame(fixtures)
+
+    if status == "past":
+        rows = gw_matches_frame(log, selected_gw)
+        if rows.empty and block.get("matches"):
+            rows = pd.DataFrame(block["matches"])
+            if "kickoff" in rows.columns:
+                rows["kickoff"] = pd.to_datetime(rows["kickoff"], errors="coerce")
+        rows = _pin_favourite(rows, favourite)
+        if rows.empty:
+            st.info("No locked predictions for this gameweek.")
+            return rows
+        done = rows["result"].notna().sum() if "result" in rows.columns else 0
+        right = int(rows["correct"].fillna(0).sum()) if "correct" in rows.columns else 0
+        st.markdown(f"**{int(done)}** graded · **{right}** correct picks")
+        for _, row in rows.iterrows():
+            match_card(row, favourite, graded=True)
+        return rows
+
+    # current
+    remaining = remaining_frame(log, selected_gw, favourite)
+    if remaining.empty:
+        # Prefer already-predicted next slate; otherwise waiting state.
+        if open_gw is not None and selected_gw == open_gw:
+            st.info(
+                f"All Gameweek {selected_gw} matches are finished or locked. "
+                "Predictions for the next gameweek appear after grading completes."
+            )
+            played = _pin_favourite(gw_matches_frame(log, selected_gw), favourite)
+            for _, row in played.iterrows():
+                match_card(row, favourite, graded=pd.notna(row.get("result")))
+            return played
+        st.info("No remaining fixtures with predictions for this gameweek.")
+        return remaining
+
+    st.markdown(f"**{len(remaining)}** remaining this gameweek")
+    for _, row in remaining.iterrows():
+        match_card(row, favourite, graded=False)
+    return remaining
 
 
 def _chart_layout(**kwargs):
@@ -725,27 +863,56 @@ def page_ratings() -> None:
 
 def main() -> None:
     log = load_log()
+    gw_meta = load_gameweeks()
     teams = sorted(set(log["home"]) | set(log["away"])) if not log.empty else []
     favourite = st.sidebar.selectbox(
         "Favourite team", ["(none)", *teams],
         index=(teams.index("Arsenal") + 1) if "Arsenal" in teams else 0,
     )
+
+    open_gw = gw_meta.get("open_gameweek")
+    gw_blocks = gw_meta.get("gameweeks") or []
+    gw_ids = [int(b["gameweek"]) for b in gw_blocks if b.get("gameweek") is not None]
+    if not gw_ids:
+        if not log.empty and "gameweek" in log.columns and log["gameweek"].notna().any():
+            gw_ids = sorted(int(x) for x in log["gameweek"].dropna().unique())
+        else:
+            gw_ids = list(range(1, 39))
+    default_gw = int(open_gw) if open_gw is not None else gw_ids[0]
+    if default_gw not in gw_ids:
+        gw_ids = sorted(set(gw_ids) | {default_gw})
+    selected_gw = st.sidebar.selectbox(
+        "Game week",
+        gw_ids,
+        index=gw_ids.index(default_gw),
+        format_func=lambda g: f"GW {g}",
+    )
+
     st.sidebar.markdown(
-        "An ensemble of logistic regression, LightGBM and a Dixon-Coles goals model, trained on every "
-        "Premier League match since 2000-01 and retrained automatically as results come in."
+        "Predictions cover one gameweek at a time. After that week is graded, the model "
+        "unlocks the next slate. An ensemble of logistic regression, LightGBM and Dixon-Coles, "
+        "trained since 2000-01."
     )
     inject_chrome(favourite)
 
-    upcoming = upcoming_frame(log, favourite)
     ratings = load_csv(SITE / "ratings.csv")
 
     tabs = st.tabs(["Upcoming", "Track record", "Progress", "Backtest", "Team ratings"])
     with tabs[0]:
         left, right = st.columns([1.4, 1], gap="large")
         with left:
-            page_predictions(upcoming, favourite)
+            shown = page_gameweek(
+                log=log,
+                favourite=favourite,
+                selected_gw=int(selected_gw),
+                open_gw=int(open_gw) if open_gw is not None else None,
+                gw_meta=gw_meta,
+            )
         with right:
-            page_sidebar_feed(upcoming, ratings)
+            chart_df = shown if isinstance(shown, pd.DataFrame) else pd.DataFrame()
+            if not chart_df.empty and "p_h" not in chart_df.columns:
+                chart_df = remaining_frame(log, int(selected_gw), favourite)
+            page_sidebar_feed(chart_df if "p_h" in chart_df.columns else remaining_frame(log, int(open_gw or selected_gw), favourite), ratings)
     with tabs[1]:
         page_track_record(log)
     with tabs[2]:
