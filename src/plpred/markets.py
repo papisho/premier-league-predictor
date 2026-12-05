@@ -36,6 +36,8 @@ def summarise(grid: np.ndarray) -> dict[str, float | str]:
         "p_away_or_draw": float(p_a + p_d),
         "p_home_or_away": float(p_h + p_a),
         "p_over25": float(grid[(i + j) > 2].sum()),
+        "p_under25": float(grid[(i + j) <= 2].sum()),
+        "p_under15": float(grid[(i + j) <= 1].sum()),
         "p_btts": float(grid[(i > 0) & (j > 0)].sum()),
         "p_home_clean_sheet": float(grid[:, 0].sum()),
         "p_away_clean_sheet": float(grid[0, :].sum()),

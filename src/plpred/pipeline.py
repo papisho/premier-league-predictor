@@ -40,7 +40,7 @@ LOG_COLUMNS = [
     "match_id", "season", "kickoff", "home", "away", "model_version", "predicted_at",
     "p_h", "p_d", "p_a", "pick", "book_p_h", "book_p_d", "book_p_a",
     "exp_home_goals", "exp_away_goals", "top_score", "top_score_p", "top_scores",
-    "p_home_or_draw", "p_away_or_draw", "p_home_or_away", "p_over25", "p_btts",
+    "p_home_or_draw", "p_away_or_draw", "p_home_or_away", "p_over25", "p_under25", "p_under15", "p_btts",
     "home_absences", "away_absences",
     "result", "fthg", "ftag", "graded_at", "rps", "correct", "book_rps", "book_correct",
 ]

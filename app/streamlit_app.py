@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import html
 import json
+import sys
 from pathlib import Path
 
 import pandas as pd
@@ -14,12 +15,15 @@ import plotly.graph_objects as go
 import streamlit as st
 
 ROOT = Path(__file__).resolve().parents[1]
+_SRC = ROOT / "src"
+if str(_SRC) not in sys.path:
+    sys.path.insert(0, str(_SRC))
+
+from plpred.bets import Bet, select_bets  # noqa: E402
 LOG = ROOT / "data" / "predictions" / "log.csv"
 REPORTS = ROOT / "reports"
 SITE = ROOT / "site"
 NEWS = SITE / "news.json"
-
-OUTCOME_COLORS = {"Home": "#0B1F3A", "Draw": "#8A93A3", "Away": "#C8102E"}
 
 st.set_page_config(
     page_title="PL Predictor",
@@ -32,7 +36,7 @@ APP_CSS = """
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Source+Sans+3:wght@400;500;600&display=swap');
 
-:root {
+:root, [data-theme="light"] {
   --navy: #0B1F3A;
   --navy-soft: #16325A;
   --offwhite: #F5F7FA;
@@ -41,6 +45,57 @@ APP_CSS = """
   --accent: #C8102E;
   --line: #D7DEE8;
   --card: #FFFFFF;
+  --card-hover-border: #B8C4D6;
+  --shadow: 0 1px 0 rgba(11, 31, 58, 0.04);
+  --shadow-hover: 0 10px 28px rgba(11, 31, 58, 0.10);
+  --bg0: #EEF2F7;
+  --bg1: #F8FAFC;
+  --accent-glow: rgba(200, 16, 46, 0.08);
+  --thumb-bg: #E4EAF2;
+  --thumb-empty: linear-gradient(135deg, #E4EAF2, #F3F6FA);
+  --badge-bg: #E8EEF6;
+  --badge-ink: #16325A;
+  --strip-home: #0B1F3A;
+  --strip-draw: #8A93A3;
+  --strip-away: #C8102E;
+  --strip-label: #FFFFFF;
+  --bet-best-bg: #E8F1FF;
+  --bet-best-border: #9BB6DE;
+  --bet-risk-bg: #FDECEE;
+  --bet-risk-border: #E8A0A8;
+  --chart-ink: #1A2332;
+  --chart-grid: #E4EAF2;
+}
+
+[data-theme="dark"] {
+  --navy: #E8EEF6;
+  --navy-soft: #C5D0E0;
+  --offwhite: #0F1724;
+  --ink: #E8EEF6;
+  --muted: #A7B3C7;
+  --accent: #FF4D6A;
+  --line: #2A3A52;
+  --card: #152238;
+  --card-hover-border: #3D5273;
+  --shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+  --shadow-hover: 0 12px 28px rgba(0, 0, 0, 0.35);
+  --bg0: #0B1220;
+  --bg1: #101A2B;
+  --accent-glow: rgba(255, 77, 106, 0.12);
+  --thumb-bg: #1E2E46;
+  --thumb-empty: linear-gradient(135deg, #1E2E46, #243652);
+  --badge-bg: #1E2E46;
+  --badge-ink: #C5D0E0;
+  --strip-home: #5B8DEF;
+  --strip-draw: #8A93A3;
+  --strip-away: #FF4D6A;
+  --strip-label: #FFFFFF;
+  --bet-best-bg: #1A2F4D;
+  --bet-best-border: #3D5F8F;
+  --bet-risk-bg: #3A1F2A;
+  --bet-risk-border: #8F3D4D;
+  --chart-ink: #E8EEF6;
+  --chart-grid: #2A3A52;
 }
 
 html, body, [class*="css"] {
@@ -50,13 +105,22 @@ html, body, [class*="css"] {
 
 .stApp {
   background:
-    radial-gradient(1200px 500px at 10% -10%, rgba(200, 16, 46, 0.08), transparent 55%),
-    linear-gradient(180deg, #EEF2F7 0%, var(--offwhite) 38%, #F8FAFC 100%);
+    radial-gradient(1200px 500px at 10% -10%, var(--accent-glow), transparent 55%),
+    linear-gradient(180deg, var(--bg0) 0%, var(--offwhite) 38%, var(--bg1) 100%);
+  color: var(--ink);
 }
 
 [data-testid="stHeader"] { background: transparent; }
 [data-testid="stToolbar"] { right: 1rem; }
 section.main > div { padding-top: 0.5rem; }
+
+/* Streamlit markdown / captions inherit readable ink */
+.stMarkdown, .stMarkdown p, .stCaption, [data-testid="stCaptionContainer"] {
+  color: var(--ink);
+}
+[data-testid="stMetricValue"], [data-testid="stMetricLabel"] {
+  color: var(--ink) !important;
+}
 
 .brand-wrap {
   animation: fadeUp 0.55s ease-out both;
@@ -82,17 +146,20 @@ section.main > div { padding-top: 0.5rem; }
 }
 
 div[data-testid="stVerticalBlockBorderWrapper"] {
-  background: var(--card);
+  background: var(--card) !important;
   border: 1px solid var(--line) !important;
-  border-radius: 10px !important;
-  box-shadow: 0 1px 0 rgba(11, 31, 58, 0.04);
+  border-radius: 18px !important;
+  box-shadow: var(--shadow);
   transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
   animation: fadeUp 0.45s ease-out both;
+  overflow: hidden;
 }
-div[data-testid="stVerticalBlockBorderWrapper"]:hover {
-  transform: translateY(-2px);
-  border-color: #B8C4D6 !important;
-  box-shadow: 0 8px 22px rgba(11, 31, 58, 0.08);
+@media (hover: hover) {
+  div[data-testid="stVerticalBlockBorderWrapper"]:hover {
+    transform: translateY(-2px);
+    border-color: var(--card-hover-border) !important;
+    box-shadow: var(--shadow-hover);
+  }
 }
 
 .panel-title {
@@ -109,6 +176,96 @@ div[data-testid="stVerticalBlockBorderWrapper"]:hover {
   margin: 0 0 0.85rem 0;
 }
 
+.match-header {
+  margin: 0.15rem 0 0.55rem 0;
+}
+.match-title {
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+  font-weight: 700;
+  font-size: clamp(1.45rem, 2.4vw, 1.85rem);
+  letter-spacing: 0.02em;
+  color: var(--navy);
+  margin: 0;
+  line-height: 1.05;
+}
+.match-kickoff {
+  color: var(--muted);
+  font-size: 0.88rem;
+  margin: 0.28rem 0 0 0;
+}
+
+.prob-strip {
+  display: flex;
+  width: 100%;
+  height: 44px;
+  border-radius: 999px;
+  overflow: hidden;
+  margin: 0.35rem 0 0.85rem 0;
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,0.06);
+}
+.prob-seg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  color: var(--strip-label);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 0.35rem;
+}
+.prob-seg.home { background: var(--strip-home); }
+.prob-seg.draw { background: var(--strip-draw); }
+.prob-seg.away { background: var(--strip-away); }
+.prob-seg.tiny { font-size: 0; padding: 0; }
+
+.bet-stack { display: flex; flex-direction: column; gap: 0.55rem; }
+.bet-chip {
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  padding: 0.65rem 0.75rem;
+  background: var(--card);
+}
+.bet-chip.best {
+  background: var(--bet-best-bg);
+  border-color: var(--bet-best-border);
+}
+.bet-chip.risk {
+  background: var(--bet-risk-bg);
+  border-color: var(--bet-risk-border);
+}
+.bet-kicker {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0 0 0.2rem 0;
+}
+.bet-label {
+  font-weight: 600;
+  color: var(--navy);
+  margin: 0;
+  line-height: 1.25;
+  font-size: 0.95rem;
+}
+.bet-prob {
+  margin: 0.2rem 0 0 0;
+  color: var(--ink);
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+  font-weight: 700;
+  font-size: 1.35rem;
+  letter-spacing: 0.02em;
+}
+.bet-empty {
+  color: var(--muted);
+  font-size: 0.82rem;
+  margin: 0;
+}
+
 .news-item {
   display: grid;
   grid-template-columns: 72px 1fr;
@@ -122,14 +279,14 @@ div[data-testid="stVerticalBlockBorderWrapper"]:hover {
   width: 72px;
   height: 54px;
   object-fit: cover;
-  border-radius: 6px;
-  background: #E4EAF2;
+  border-radius: 8px;
+  background: var(--thumb-bg);
 }
 .news-thumb-empty {
   width: 72px;
   height: 54px;
-  border-radius: 6px;
-  background: linear-gradient(135deg, #E4EAF2, #F3F6FA);
+  border-radius: 8px;
+  background: var(--thumb-empty);
 }
 .news-title a {
   color: var(--navy);
@@ -149,17 +306,14 @@ div[data-testid="stVerticalBlockBorderWrapper"]:hover {
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--navy-soft);
-  background: #E8EEF6;
+  color: var(--badge-ink);
+  background: var(--badge-bg);
   border-radius: 4px;
   padding: 0.12rem 0.4rem;
   margin-right: 0.35rem;
 }
 
-.right-rail {
-  position: sticky;
-  top: 1rem;
-}
+.right-rail { position: sticky; top: 1rem; }
 
 @keyframes fadeUp {
   from { opacity: 0; transform: translateY(8px); }
@@ -169,6 +323,8 @@ div[data-testid="stVerticalBlockBorderWrapper"]:hover {
 @media (max-width: 900px) {
   .brand-name { font-size: 2.2rem; }
   .right-rail { position: static; }
+  .prob-strip { height: 40px; }
+  .bet-prob { font-size: 1.2rem; }
 }
 </style>
 """
@@ -197,6 +353,24 @@ def load_news() -> dict:
         return {}
 
 
+def _theme_base() -> str:
+    """Resolved Streamlit theme: 'light' or 'dark' (system is already resolved)."""
+    try:
+        theme = st.context.theme
+        base = getattr(theme, "type", None) or getattr(theme, "base", None)
+        if base in ("light", "dark"):
+            return base
+    except Exception:
+        pass
+    try:
+        base = st.get_option("theme.base")
+        if base in ("light", "dark"):
+            return base
+    except Exception:
+        pass
+    return "light"
+
+
 def inject_chrome(favourite: str) -> None:
     st.markdown(APP_CSS, unsafe_allow_html=True)
     fav_note = (
@@ -215,39 +389,76 @@ def inject_chrome(favourite: str) -> None:
     )
 
 
-def prob_bar(row: pd.Series, prefix: str = "p_", height: int = 70) -> go.Figure:
-    values = [row[f"{prefix}h"], row[f"{prefix}d"], row[f"{prefix}a"]]
-    fig = go.Figure()
-    for (label, color), v in zip(OUTCOME_COLORS.items(), values):
-        fig.add_trace(go.Bar(
-            x=[v], y=[""], orientation="h", name=label, marker_color=color,
-            text=f"{label} {v:.0%}", textposition="inside", insidetextanchor="middle",
-            hovertemplate=f"{label}: {v:.1%}<extra></extra>",
-        ))
-    fig.update_layout(
-        barmode="stack", height=height, margin=dict(l=0, r=0, t=0, b=0), showlegend=False,
-        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-        xaxis=dict(visible=False, range=[0, 1]), yaxis=dict(visible=False),
-        font=dict(family="Source Sans 3, sans-serif"),
+def prob_strip_html(row: pd.Series, prefix: str = "p_") -> str:
+    parts = [
+        ("home", "Home", float(row[f"{prefix}h"])),
+        ("draw", "Draw", float(row[f"{prefix}d"])),
+        ("away", "Away", float(row[f"{prefix}a"])),
+    ]
+    segs = []
+    for cls, label, p in parts:
+        pct = max(0.0, min(100.0, p * 100))
+        tiny = " tiny" if pct < 8 else ""
+        text = "" if pct < 8 else html.escape(f"{label} {p:.0%}")
+        title = html.escape(f"{label}: {p:.1%}")
+        segs.append(
+            f'<div class="prob-seg {cls}{tiny}" style="flex:{p:.6f}" title="{title}">{text}</div>'
+        )
+    return f'<div class="prob-strip">{"".join(segs)}</div>'
+
+
+def bet_chip_html(kind: str, bet: Bet | None) -> str:
+    if bet is None:
+        if kind == "risk":
+            return (
+                '<div class="bet-chip risk">'
+                '<p class="bet-kicker">Risk bet</p>'
+                '<p class="bet-empty">No second market at 50%+</p>'
+                "</div>"
+            )
+        return ""
+    kicker = "Best bet" if kind == "best" else "Risk bet"
+    return (
+        f'<div class="bet-chip {kind}">'
+        f'<p class="bet-kicker">{kicker}</p>'
+        f'<p class="bet-label">{html.escape(bet.label)}</p>'
+        f'<p class="bet-prob">{bet.probability:.0%}</p>'
+        "</div>"
     )
-    return fig
 
 
 def match_card(row: pd.Series, favourite: str) -> None:
     pick = {"H": row["home"], "D": "Draw", "A": row["away"]}[row["pick"]]
     star = " ★" if favourite in (row["home"], row["away"]) else ""
+    kickoff = row["kickoff"].strftime("%a %d %b %Y, %H:%M UK time")
+    best, risk = select_bets(row)
+
     with st.container(border=True):
-        st.markdown(f"### {row['home']} vs {row['away']}{star}")
-        st.caption(row["kickoff"].strftime("%a %d %b %Y, %H:%M UK time"))
-        st.plotly_chart(
-            prob_bar(row), width="stretch", config={"displayModeBar": False},
-            key=f"model_{row['match_id']}",
+        st.markdown(
+            f"""
+            <div class="match-header">
+              <p class="match-title">{html.escape(f"{row['home']} vs {row['away']}{star}")}</p>
+              <p class="match-kickoff">{html.escape(kickoff)}</p>
+            </div>
+            {prob_strip_html(row)}
+            """,
+            unsafe_allow_html=True,
         )
-        c1, c2, c3, c4 = st.columns(4)
-        c1.metric("Pick", pick)
-        c2.metric(f"Likeliest score ({row['top_score_p']:.0%})", row["top_score"])
-        c3.metric("Over 2.5 goals", f"{row['p_over25']:.0%}")
-        c4.metric("Both teams score", f"{row['p_btts']:.0%}")
+
+        metrics_col, bets_col = st.columns([3, 1.15], gap="medium")
+        with metrics_col:
+            c1, c2 = st.columns(2)
+            c3, c4 = st.columns(2)
+            c1.metric("Pick", pick)
+            c2.metric(f"Likeliest score ({row['top_score_p']:.0%})", row["top_score"])
+            c3.metric("Over 2.5 goals", f"{row['p_over25']:.0%}")
+            c4.metric("Both teams score", f"{row['p_btts']:.0%}")
+        with bets_col:
+            st.markdown(
+                f'<div class="bet-stack">{bet_chip_html("best", best)}{bet_chip_html("risk", risk)}</div>',
+                unsafe_allow_html=True,
+            )
+
         with st.expander("More markets and the bookmaker view"):
             d1, d2, d3 = st.columns(3)
             d1.metric(f"{row['home']} or draw", f"{row['p_home_or_draw']:.0%}")
@@ -259,10 +470,7 @@ def match_card(row: pd.Series, favourite: str) -> None:
             )
             if pd.notna(row.get("book_p_h")):
                 st.caption("Bookmaker implied probabilities (margin removed)")
-                st.plotly_chart(
-                    prob_bar(row, "book_p_", 50), width="stretch",
-                    config={"displayModeBar": False}, key=f"book_{row['match_id']}",
-                )
+                st.markdown(prob_strip_html(row, "book_p_"), unsafe_allow_html=True)
             for side in ("home", "away"):
                 if isinstance(row.get(f"{side}_absences"), str) and row[f"{side}_absences"]:
                     st.write(f"Key absences for {row[side]} (FPL): {row[f'{side}_absences']}")
@@ -297,6 +505,20 @@ def page_predictions(upcoming: pd.DataFrame, favourite: str) -> None:
         match_card(row, favourite)
 
 
+def _chart_layout(**kwargs):
+    base = dict(
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(family="Source Sans 3, sans-serif", size=12, color="var(--chart-ink)"),
+    )
+    # Plotly cannot use CSS vars; pick from resolved theme.
+    ink = "#E8EEF6" if _theme_base() == "dark" else "#1A2332"
+    grid = "#2A3A52" if _theme_base() == "dark" else "#E4EAF2"
+    base["font"] = dict(family="Source Sans 3, sans-serif", size=12, color=ink)
+    base.update(kwargs)
+    return base, grid, ink
+
+
 def matchweek_visual(upcoming: pd.DataFrame, ratings: pd.DataFrame) -> None:
     st.markdown('<p class="panel-title">MATCHWEEK</p>', unsafe_allow_html=True)
     if upcoming.empty:
@@ -304,47 +526,46 @@ def matchweek_visual(upcoming: pd.DataFrame, ratings: pd.DataFrame) -> None:
         return
 
     slice_df = upcoming.head(8).copy()
+    layout_base, grid, _ink = _chart_layout()
+    home_color = "#5B8DEF" if _theme_base() == "dark" else "#0B1F3A"
+    away_color = "#FF4D6A" if _theme_base() == "dark" else "#C8102E"
+
     if not ratings.empty and {"team", "strength"}.issubset(ratings.columns):
         strength = ratings.set_index("team")["strength"]
         slice_df["home_s"] = slice_df["home"].map(strength)
         slice_df["away_s"] = slice_df["away"].map(strength)
-        labels = [
-            f"{h} vs {a}" for h, a in zip(slice_df["home"], slice_df["away"])
-        ]
+        labels = [f"{h} vs {a}" for h, a in zip(slice_df["home"], slice_df["away"])]
         fig = go.Figure()
         fig.add_trace(go.Bar(
             name="Home strength", y=labels, x=slice_df["home_s"], orientation="h",
-            marker_color="#0B1F3A", hovertemplate="%{y}<br>Home: %{x:.2f}<extra></extra>",
+            marker_color=home_color, hovertemplate="%{y}<br>Home: %{x:.2f}<extra></extra>",
         ))
         fig.add_trace(go.Bar(
             name="Away strength", y=labels, x=slice_df["away_s"], orientation="h",
-            marker_color="#C8102E", hovertemplate="%{y}<br>Away: %{x:.2f}<extra></extra>",
+            marker_color=away_color, hovertemplate="%{y}<br>Away: %{x:.2f}<extra></extra>",
         ))
         fig.update_layout(
+            **layout_base,
             barmode="group", height=max(220, 46 * len(labels) + 40),
             margin=dict(l=0, r=10, t=8, b=0), legend=dict(orientation="h", y=1.12),
-            paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-            xaxis=dict(title="Dixon-Coles strength", gridcolor="#E4EAF2"),
+            xaxis=dict(title="Dixon-Coles strength", gridcolor=grid),
             yaxis=dict(autorange="reversed"),
-            font=dict(family="Source Sans 3, sans-serif", size=12, color="#1A2332"),
         )
         st.plotly_chart(fig, width="stretch", config={"displayModeBar": False}, key="mw_strength")
         st.caption("Team strength from the live Dixon-Coles ratings for the next fixtures.")
     else:
-        # Fallback: model home-win probability strip when ratings are missing.
         labels = [f"{r.home} vs {r.away}" for r in slice_df.itertuples()]
         fig = go.Figure(go.Bar(
-            y=labels, x=slice_df["p_h"], orientation="h", marker_color="#0B1F3A",
+            y=labels, x=slice_df["p_h"], orientation="h", marker_color=home_color,
             text=[f"{p:.0%}" for p in slice_df["p_h"]], textposition="outside",
             hovertemplate="%{y}<br>P(home): %{x:.1%}<extra></extra>",
         ))
         fig.update_layout(
+            **layout_base,
             height=max(220, 46 * len(labels) + 20),
             margin=dict(l=0, r=40, t=8, b=0),
-            paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-            xaxis=dict(range=[0, 1], title="P(home win)", gridcolor="#E4EAF2"),
+            xaxis=dict(range=[0, 1], title="P(home win)", gridcolor=grid),
             yaxis=dict(autorange="reversed"), showlegend=False,
-            font=dict(family="Source Sans 3, sans-serif", size=12, color="#1A2332"),
         )
         st.plotly_chart(fig, width="stretch", config={"displayModeBar": False}, key="mw_ph")
 
@@ -376,7 +597,7 @@ def page_sidebar_feed(upcoming: pd.DataFrame, ratings: pd.DataFrame) -> None:
     fetched = news.get("fetched_at", "?")
     source = _source_label(str(news.get("source", "")))
     st.markdown(
-        f'<p class="panel-note">Headlines via {source} · cached {fetched}</p>',
+        f'<p class="panel-note">Headlines via {html.escape(source)} · cached {html.escape(str(fetched))}</p>',
         unsafe_allow_html=True,
     )
     badge = html.escape(_source_label(str(news.get("source", ""))))

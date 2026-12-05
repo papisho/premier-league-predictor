@@ -41,6 +41,8 @@ def test_markets_are_consistent_with_aligned_probabilities():
     assert s["p_home_or_draw"] == pytest.approx(0.8)
     assert s["p_home_or_away"] == pytest.approx(0.7)
     assert 0 < s["p_over25"] < 1 and 0 < s["p_btts"] < 1
+    assert s["p_under25"] == pytest.approx(1 - s["p_over25"])
+    assert 0 < s["p_under15"] <= s["p_under25"]
     assert s["top_score"].count("-") == 1
 
 
