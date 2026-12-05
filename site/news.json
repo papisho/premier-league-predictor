@@ -1,7 +1,28 @@
 {
-  "fetched_at": "2026-12-05T02:09:34Z",
+  "fetched_at": "2026-12-05T15:59:57Z",
   "source": "bbc_sport_rss",
   "items": [
+    {
+      "title": "Man Utd fans try to stop team leaving training ground",
+      "summary": "A group of Manchester United fans are at the club's Carrington training ground and plan to block the team's departure for Saturday's Premier League match at Old Trafford.",
+      "link": "https://www.bbc.co.uk/sport/football/articles/cqn0de2xn63wo",
+      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/3da7/live/a1445ce0-f0a8-11f1-bc8d-79584d2d9d2b.png",
+      "published": "2026-12-05T14:07:49Z"
+    },
+    {
+      "title": "Nightmare for Barcola and Caicedo runs show - Chelsea v Liverpool player ratings",
+      "summary": "Chelsea beat 10-man Liverpool 3-0 thanks to goals from Moises Caicedo, Emmanuel Emegha and Estevao - here's how we rated the players, and how you rated them.",
+      "link": "https://www.bbc.co.uk/sport/football/articles/c3pw40qpy217o",
+      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/bd48/live/bf37d490-f0b5-11f1-a018-a520eb14a056.jpg",
+      "published": "2026-12-05T14:34:01Z"
+    },
+    {
+      "title": "Burn extends Newcastle deal until summer of 2028",
+      "summary": "Newcastle United captain Dan Burn signs a new contract with the club until the summer of 2028.",
+      "link": "https://www.bbc.co.uk/sport/football/articles/cwzr50y6yj8do",
+      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/b23a/live/8ec96110-f09d-11f1-b498-15026952acad.jpg",
+      "published": "2026-12-05T11:41:23Z"
+    },
     {
       "title": "Fernandes needs to show calmness and manners - Pochettino",
       "summary": "Manchester United manager Mauricio Pochettino calls on captain Bruno Fernandes to improve his manners and have some empathy with officials.",
@@ -24,39 +45,18 @@
       "published": "2026-12-04T00:04:54Z"
     },
     {
+      "title": "Football Daily",
+      "summary": "The Manchester United manager tells us about his first few weeks in the job",
+      "link": "https://www.bbc.co.uk/sounds/play/p0prl521",
+      "image": "https://ichef.bbci.co.uk/images/ic/240x135/p0prl52t.jpg",
+      "published": "2026-12-05T10:04:00Z"
+    },
+    {
       "title": "Missing the Maddison X-factor - tinkerman De Zerbi struggles for Spurs fix",
       "summary": "Seeking a response after a poor first half against Fulham, Spurs manager Roberto de Zerbi made a triple substitution and changed his formation. Unfortunately for him, the man he really needed was in the stands.",
       "link": "https://www.bbc.co.uk/sport/football/articles/c623jrn9k9gjo",
       "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/cc5a/live/4d2a8b20-ef72-11f1-99b6-a35a62fa4264.jpg",
       "published": "2026-12-03T22:46:44Z"
-    },
-    {
-      "title": "A bad month for VAR - but has it actually got worse?",
-      "summary": "It has been a month of VAR controversy in the Premier League, topped by the Viktor Gyokeres saga. Is it getting worse?",
-      "link": "https://www.bbc.co.uk/sport/football/articles/cklyew1d45xjo",
-      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/ecf8/live/f423a4e0-ef43-11f1-ac9e-c777e43aa98b.jpg",
-      "published": "2026-12-03T19:02:55Z"
-    },
-    {
-      "title": "Liverpool opener included mistake, Pro Ref tells Sunderland",
-      "summary": "Sunderland say Pro Ref has admitted there was a \"mistake\" in the build-up to Liverpool's opening goal in the Black Cats' 2-1 defeat at Anfield.",
-      "link": "https://www.bbc.co.uk/sport/football/articles/cqd01y7zvdp1o",
-      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/b27d/live/dfa1dff0-ef61-11f1-86a9-4990d1e92fdd.jpg",
-      "published": "2026-12-03T22:13:20Z"
-    },
-    {
-      "title": "Which Premier League players are close to yellow-card suspensions?",
-      "summary": "A total of 23 players are at risk of a one-match ban in the 2026-27 Premier League.",
-      "link": "https://www.bbc.co.uk/sport/articles/cr3wj7wg35pxo",
-      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/5abe/live/57b79600-eefa-11f1-a5b4-fff2d6983830.jpg",
-      "published": "2026-12-04T10:37:05Z"
-    },
-    {
-      "title": "Pro Ref admits VAR error over Gyokeres handball",
-      "summary": "Referees' body Pro Ref tells Manchester City there should have been an on-field VAR penalty review for handball by Arsenal's Viktor Gyokeres on Sunday.",
-      "link": "https://www.bbc.co.uk/sport/football/articles/cwq6ev29m383o",
-      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/c317/live/35c6ade0-ed6c-11f1-ae3c-8f16736f1535.jpg",
-      "published": "2026-12-03T11:08:51Z"
     }
   ]
 }

@@ -76,7 +76,7 @@ worse than logistic regression and ended up with almost no ensemble weight.
 ### Since going live
 
 <!-- LIVE:START -->
-The live log started in December 2026. 10 predictions are locked in and waiting for kickoff; this section fills in automatically as games are graded.
+The live log started in December 2026. 251 predictions are locked in and waiting for kickoff; this section fills in automatically as games are graded.
 <!-- LIVE:END -->
 
 ### Model versions
