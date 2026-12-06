@@ -43,6 +43,11 @@ def load() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
             "home": teams[f["team_h"]],
             "away": teams[f["team_a"]],
             "finished": bool(f["finished"]),
+            # FPL keeps finished=False until bonus points; provisional is full time.
+            "finished_provisional": bool(f.get("finished_provisional")),
+            "minutes": int(f["minutes"]) if f.get("minutes") is not None else None,
+            "fthg": f.get("team_h_score"),
+            "ftag": f.get("team_a_score"),
             "home_difficulty": f["team_h_difficulty"],
             "away_difficulty": f["team_a_difficulty"],
         }
@@ -82,3 +87,38 @@ def load() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     snap_dir.mkdir(parents=True, exist_ok=True)
     players.to_csv(snap_dir / f"players_{snapshot_at:%Y%m%dT%H%M}.csv", index=False)
     return fx, players, events
+
+
+def completed_results(fpl_fx: pd.DataFrame, season: int) -> pd.DataFrame:
+    """Full-time results from FPL for grading when football-data.co.uk lags.
+
+    Uses finished_provisional / finished plus both scores (minutes usually 90 after FT).
+    """
+    if fpl_fx is None or fpl_fx.empty:
+        return pd.DataFrame()
+    done = fpl_fx.copy()
+    provisional = done["finished_provisional"] if "finished_provisional" in done.columns else False
+    finished = done["finished"] if "finished" in done.columns else False
+    done = done[(provisional.astype(bool) | finished.astype(bool))].copy()
+    done = done[done["fthg"].notna() & done["ftag"].notna()]
+    if done.empty:
+        return pd.DataFrame()
+    kick = pd.to_datetime(done["kickoff_utc"], utc=True, errors="coerce")
+    kickoff = kick.dt.tz_convert("Europe/London").dt.tz_localize(None)
+    fthg = pd.to_numeric(done["fthg"], errors="coerce")
+    ftag = pd.to_numeric(done["ftag"], errors="coerce")
+    ftr = pd.Series("D", index=done.index, dtype=object)
+    ftr = ftr.mask(fthg > ftag, "H").mask(fthg < ftag, "A")
+    out = pd.DataFrame({
+        "match_id": kickoff.dt.strftime("%Y%m%d") + "_" + done["home"].astype(str) + "_" + done["away"].astype(str),
+        "season": season,
+        "date": kickoff.dt.normalize(),
+        "kickoff": kickoff,
+        "home": done["home"].to_numpy(),
+        "away": done["away"].to_numpy(),
+        "fthg": fthg.to_numpy(float),
+        "ftag": ftag.to_numpy(float),
+        "ftr": ftr.to_numpy(),
+        "gameweek": pd.to_numeric(done["gameweek"], errors="coerce").astype("Int64").to_numpy(),
+    })
+    return out.dropna(subset=["home", "away", "ftr"]).drop_duplicates(["season", "home", "away"], keep="last")

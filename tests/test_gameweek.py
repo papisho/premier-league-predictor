@@ -36,9 +36,9 @@ def test_open_gw_advances_when_current_complete():
         {"gameweek": 15, "is_current": False, "is_next": True, "finished": False, "name": "GW15"},
     ])
     fpl = pd.DataFrame([
-        {"home": "A", "away": "B", "gameweek": 14, "finished": True},
-        {"home": "C", "away": "D", "gameweek": 14, "finished": True},
-        {"home": "E", "away": "F", "gameweek": 15, "finished": False},
+        {"home": "A", "away": "B", "gameweek": 14, "finished": False, "finished_provisional": True},
+        {"home": "C", "away": "D", "gameweek": 14, "finished": False, "finished_provisional": True},
+        {"home": "E", "away": "F", "gameweek": 15, "finished": False, "finished_provisional": False},
     ])
     logged = pd.DataFrame([
         {"home": "A", "away": "B", "gameweek": 14, "result": "H"},

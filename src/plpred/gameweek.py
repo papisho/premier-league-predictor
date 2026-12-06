@@ -106,13 +106,26 @@ def gameweek_complete(
     fpl_fx: pd.DataFrame,
     logged: pd.DataFrame,
 ) -> bool:
-    """True when every FPL fixture in ``gw`` is finished and any logged rows are graded."""
+    """True when every FPL fixture in ``gw`` is FT and any logged rows are graded.
+
+    FPL often leaves ``finished=False`` until bonus points post; ``finished_provisional``
+    means the match is over for grading purposes.
+    """
     if fpl_fx is None or fpl_fx.empty or "gameweek" not in fpl_fx.columns:
         return False
     slate = fpl_fx[fpl_fx["gameweek"] == gw]
     if slate.empty:
         return False
-    if "finished" in slate.columns and not bool(slate["finished"].all()):
+    if "finished_provisional" in slate.columns:
+        prov = slate["finished_provisional"].fillna(False).astype(bool)
+    else:
+        prov = pd.Series(False, index=slate.index)
+    if "finished" in slate.columns:
+        fin = slate["finished"].fillna(False).astype(bool)
+    else:
+        fin = pd.Series(False, index=slate.index)
+    done_flags = prov | fin
+    if not bool(done_flags.all()):
         return False
     if logged is None or logged.empty or "gameweek" not in logged.columns:
         return True

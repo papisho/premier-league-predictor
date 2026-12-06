@@ -30,6 +30,54 @@ def merge_xg(matches: pd.DataFrame, xg: pd.DataFrame) -> pd.DataFrame:
     return merged.drop(columns=["us_hxg", "us_axg"])
 
 
+def _upsert_results(matches: pd.DataFrame, results: pd.DataFrame, label: str) -> pd.DataFrame:
+    """Fill missing FTR on existing rows and append brand-new finished matches."""
+    if matches.empty or results is None or results.empty:
+        return matches
+    need = ["season", "home", "away", "fthg", "ftag", "ftr"]
+    if any(c not in results.columns for c in need):
+        return matches
+    out = matches.copy()
+    key = ["season", "home", "away"]
+    patch = results[key + ["fthg", "ftag", "ftr"]].rename(
+        columns={"fthg": "fthg_src", "ftag": "ftag_src", "ftr": "ftr_src"}
+    )
+    out = out.merge(patch, on=key, how="left")
+    missing = out["ftr"].isna() & out["ftr_src"].notna()
+    if missing.any():
+        out.loc[missing, "ftr"] = out.loc[missing, "ftr_src"]
+        out.loc[missing, "fthg"] = out.loc[missing, "fthg_src"]
+        out.loc[missing, "ftag"] = out.loc[missing, "ftag_src"]
+        log.info("filled %d results from %s", int(missing.sum()), label)
+    out = out.drop(columns=["fthg_src", "ftag_src", "ftr_src"], errors="ignore")
+
+    have = set(zip(out["season"].tolist(), out["home"].tolist(), out["away"].tolist()))
+    extra = results[~results.apply(lambda r: (r["season"], r["home"], r["away"]) in have, axis=1)].copy()
+    if not extra.empty:
+        for col in out.columns:
+            if col not in extra.columns:
+                extra[col] = pd.NA
+        out = pd.concat([out, extra[out.columns]], ignore_index=True)
+        log.info("appended %d results from %s", len(extra), label)
+    return out
+
+
+def merge_fpl_results(matches: pd.DataFrame, fpl_fx: pd.DataFrame) -> pd.DataFrame:
+    """Fill / append full-time results from FPL when football-data.co.uk is behind."""
+    if matches.empty or fpl_fx is None or fpl_fx.empty:
+        return matches
+    season = int(matches["season"].max())
+    return _upsert_results(matches, fpl.completed_results(fpl_fx, season), "FPL")
+
+
+def merge_org_results(matches: pd.DataFrame, org: pd.DataFrame) -> pd.DataFrame:
+    """Fill / append finished matches from football-data.org when available."""
+    if matches.empty or org is None or org.empty or "ftr" not in org.columns:
+        return matches
+    finished = org[org["ftr"].notna()].copy()
+    return _upsert_results(matches, finished, "football-data.org")
+
+
 def run(skip_optional: bool = False) -> dict[str, int]:
     football_data.download_seasons()
     matches = football_data.load_results()
@@ -45,20 +93,60 @@ def run(skip_optional: bool = False) -> dict[str, int]:
         fpl_fx, fpl_players, fpl_events = fpl.load()
 
     matches = merge_xg(matches, xg)
+    if not fpl_fx.empty:
+        matches = merge_fpl_results(matches, fpl_fx)
     org = football_data_org.load_matches() if not skip_optional else pd.DataFrame()
+    if not org.empty:
+        matches = merge_org_results(matches, org)
+
     if not fixtures.empty:
         fixtures = fixtures[~fixtures["match_id"].isin(matches["match_id"])]
-    elif not fpl_fx.empty:
-        log.info("football-data fixtures empty; falling back to FPL schedule")
-        upcoming = fpl_fx[~fpl_fx["finished"] & fpl_fx["kickoff_utc"].notna()].copy()
-        upcoming["kickoff"] = upcoming["kickoff_utc"].dt.tz_convert("Europe/London").dt.tz_localize(None)
-        upcoming["date"] = upcoming["kickoff"].dt.normalize()
-        upcoming["season"] = matches["season"].max()
-        upcoming["match_id"] = upcoming["date"].dt.strftime("%Y%m%d") + "_" + upcoming["home"] + "_" + upcoming["away"]
-        fixtures = upcoming[["match_id", "season", "date", "kickoff", "home", "away", "gameweek"]].copy()
+
+    # Always top up upcoming fixtures from FPL (football-data fixtures.csv is often thin/stale).
+    if not fpl_fx.empty:
+        still_open = ~(
+            fpl_fx.get("finished", False).astype(bool)
+            | fpl_fx.get("finished_provisional", False).astype(bool)
+        )
+        upcoming = fpl_fx[still_open & fpl_fx["kickoff_utc"].notna()].copy()
+        if not upcoming.empty:
+            upcoming = upcoming.copy()
+            upcoming["kickoff"] = upcoming["kickoff_utc"].dt.tz_convert("Europe/London").dt.tz_localize(None)
+            upcoming["date"] = upcoming["kickoff"].dt.normalize()
+            upcoming["season"] = int(matches["season"].max())
+            upcoming["match_id"] = (
+                upcoming["date"].dt.strftime("%Y%m%d") + "_" + upcoming["home"] + "_" + upcoming["away"]
+            )
+            fpl_upcoming = upcoming[["match_id", "season", "date", "kickoff", "home", "away", "gameweek"]]
+            if fixtures.empty:
+                log.info("using FPL schedule for %d upcoming fixtures", len(fpl_upcoming))
+                fixtures = fpl_upcoming
+            else:
+                have = set(fixtures["match_id"])
+                extra = fpl_upcoming[~fpl_upcoming["match_id"].isin(have)]
+                if not extra.empty:
+                    fixtures = pd.concat([fixtures, extra], ignore_index=True)
+                    log.info("added %d FPL fixtures missing from football-data", len(extra))
+
+    # Drop fixtures that already have a result (same match_id or same teams+date).
+    # Do NOT drop on home/away alone — those pairs replay later in the season.
+    if not fixtures.empty and not matches.empty:
+        finished = matches[matches["ftr"].notna()].copy()
+        if not finished.empty:
+            fixtures = fixtures[~fixtures["match_id"].isin(set(finished["match_id"]))]
+            if "date" in fixtures.columns and "date" in finished.columns:
+                fin_keys = set(zip(
+                    finished["home"], finished["away"],
+                    pd.to_datetime(finished["date"]).dt.normalize(),
+                ))
+                keep = [
+                    (r.home, r.away, pd.Timestamp(r.date).normalize()) not in fin_keys
+                    for r in fixtures.itertuples()
+                ]
+                fixtures = fixtures.loc[keep]
+
     fixtures = football_data_org.enrich_fixtures(fixtures, org)
     fixtures = attach_gameweek(fixtures, fpl_fx, org)
-    # Also tag current-season results so open-GW grading can use match tables if needed.
     if not fpl_fx.empty:
         season_mask = matches["season"] == matches["season"].max()
         tagged = attach_gameweek(matches.loc[season_mask].copy(), fpl_fx, org)

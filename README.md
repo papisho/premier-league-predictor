@@ -76,7 +76,9 @@ worse than logistic regression and ended up with almost no ensemble weight.
 ### Since going live
 
 <!-- LIVE:START -->
-The live log started in December 2026. 10 predictions are locked in and waiting for kickoff; this section fills in automatically as games are graded.
+**10 graded predictions**, all published before kickoff. Model RPS 0.2315 vs bookmakers 0.2319 (0.0004 ahead of the market); accuracy 20.0% vs 20.0%.
+
+![Live track record](reports/figures/live_track_record.png)
 <!-- LIVE:END -->
 
 ### Model versions
