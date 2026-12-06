@@ -1,9 +1,9 @@
-"""Best / Risk bet selection from prediction-row markets."""
+"""Best / Risk / Smart bet selection from prediction-row markets."""
 from __future__ import annotations
 
 import pytest
 
-from plpred.bets import candidate_bets, select_bets
+from plpred.bets import candidate_bets, select_bets, select_smart
 
 
 CHELSEA_LIVERPOOL = {
@@ -19,6 +19,11 @@ CHELSEA_LIVERPOOL = {
     "p_btts": 0.6615,
     "top_score": "1-1",
     "top_score_p": 0.1148,
+    "book_p_h": 0.35,
+    "book_p_d": 0.28,
+    "book_p_a": 0.37,
+    "exp_home_goals": 1.2,
+    "exp_away_goals": 1.6,
 }
 
 
@@ -71,3 +76,31 @@ def test_under15_used_when_present():
 def test_under25_derived_when_column_missing():
     labels = {b.label: b.probability for b in candidate_bets(CHELSEA_LIVERPOOL)}
     assert abs(labels["Under 2.5 goals"] - (1 - 0.6350)) < 1e-9
+
+
+def test_smart_picks_largest_edge_vs_book():
+    # Model likes Liverpool more than the book (0.457 vs 0.37 = +8.7pp).
+    smart = select_smart(CHELSEA_LIVERPOOL)
+    assert smart is not None
+    assert smart.side == "A"
+    assert smart.label == "Liverpool win"
+    assert smart.edge == pytest.approx(0.087)
+    assert "xG 1.2-1.6" in smart.blurb
+
+
+def test_smart_none_when_edge_below_threshold():
+    row = {
+        **CHELSEA_LIVERPOOL,
+        "p_h": 0.34,
+        "p_d": 0.29,
+        "p_a": 0.37,
+        "book_p_h": 0.35,
+        "book_p_d": 0.28,
+        "book_p_a": 0.37,
+    }
+    assert select_smart(row) is None
+
+
+def test_smart_none_without_book_odds():
+    row = {k: v for k, v in CHELSEA_LIVERPOOL.items() if not k.startswith("book_")}
+    assert select_smart(row) is None

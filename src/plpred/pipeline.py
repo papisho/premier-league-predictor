@@ -507,13 +507,65 @@ def _has_new_results() -> bool:
     return str(_completed(db.read_table("features"))["kickoff"].max()) != last_trained
 
 
+def latest_gradable_gameweek(logged: pd.DataFrame) -> int | None:
+    """Highest gameweek that has at least one graded prediction row."""
+    if logged is None or logged.empty or "gameweek" not in logged.columns:
+        return None
+    graded = logged[logged["result"].notna() & logged["gameweek"].notna()]
+    if graded.empty:
+        return None
+    return int(graded["gameweek"].max())
+
+
+def should_retrain_end_of_gw(
+    logged: pd.DataFrame,
+    fpl_fx: pd.DataFrame,
+    *,
+    has_new_results: bool,
+    bootstrap: bool = False,
+) -> tuple[bool, str]:
+    """Retrain only after the latest graded gameweek is fully finished (plan C / end-of-GW).
+
+    Mid-week runs still grade Saturday results for Track record, but do not retrain or
+    unlock the next slate until every fixture in that week is provisional FT + graded.
+    """
+    if bootstrap:
+        return True, "bootstrap: no live model yet"
+    if not has_new_results:
+        return False, "no new results since last training"
+    gw = latest_gradable_gameweek(logged)
+    if gw is None:
+        return False, "no graded gameweek yet"
+    if not gwmod.gameweek_complete(gw, fpl_fx, logged):
+        return False, f"waiting for gameweek {gw} to finish and grade"
+    return True, f"gameweek {gw} complete with new results"
+
+
 def update(full_backtest: bool = False) -> dict:
     counts = ingest.run()
     features.run()
     grade()
     if full_backtest or not WEIGHTS_FILE.exists():
         run_backtest()
-    entry = retrain() if full_backtest or _has_new_results() else {"skipped": "no new results since last training"}
+
+    logged = _read_log()
+    fpl_fx, _events = _fpl_tables()
+    bootstrap = current_version() is None
+    if full_backtest:
+        entry = retrain()
+        entry = {**entry, "gate": "full_backtest"}
+    else:
+        ok, reason = should_retrain_end_of_gw(
+            logged, fpl_fx, has_new_results=_has_new_results(), bootstrap=bootstrap,
+        )
+        if ok:
+            entry = retrain()
+            entry = {**entry, "gate": reason}
+        else:
+            entry = {"skipped": reason}
+            log.info("retrain skipped: %s", reason)
+
+    # Predict remaining fixtures in the open GW (or the next GW once it advances).
     fresh = predict_upcoming()
     publish()
     return {"ingested": counts, "retrain": entry, "predicted": int(len(fresh))}

@@ -12,7 +12,7 @@ log that is graded against the bookmakers.
 - **Close to the betting market:** about 0.001 RPS behind bookmaker consensus over 2,790 held-out
   matches, and ahead of it in 2019-20 and 2023-24.
 - **Production-style MLOps on a $0 budget:** a daily GitHub Actions pipeline ingests, grades,
-  retrains, gates and publishes, with no manual steps.
+  and publishes; retrain + next-gameweek predict run only after the open week is fully graded.
 - **Honest evaluation:** walk-forward backtesting, a frozen public prediction log, and a promotion
   gate that blocks worse models.
 
@@ -143,11 +143,13 @@ The daily pipeline:
 ```mermaid
 flowchart TD
     fetch["Fetch results, fixtures, odds, injuries"] --> grade["Grade frozen predictions"]
-    grade --> retrain["Retrain if new results"]
+    grade --> week{"Open gameweek fully finished + graded?"}
+    week -->|no| predict["Predict remaining open-GW fixtures"]
+    week -->|yes| retrain["Retrain on new results"]
     retrain --> gate{"Out-of-sample RPS no worse than live record?"}
     gate -->|yes| promote["Promote to private model store"]
     gate -->|no| keep["Keep live model"]
-    promote --> predict["Predict upcoming fixtures"]
+    promote --> predict
     keep --> predict
     predict --> publish["Publish log, reports, README tables"]
 ```

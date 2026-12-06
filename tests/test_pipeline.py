@@ -1,6 +1,6 @@
 import pandas as pd
 
-from plpred.pipeline import merge_predictions
+from plpred.pipeline import merge_predictions, should_retrain_end_of_gw
 
 
 def _log(rows):
@@ -30,3 +30,37 @@ def test_first_run_with_empty_log():
     fresh = _log([("m1", pd.Timestamp("2026-12-05 15:00"), 0.5)])
     out = merge_predictions(_log([]), fresh, now)
     assert list(out["match_id"]) == ["m1"]
+
+
+def test_retrain_waits_for_open_gameweek_to_finish():
+    fpl = pd.DataFrame([
+        {"home": "A", "away": "B", "gameweek": 14, "finished": True, "finished_provisional": True},
+        {"home": "C", "away": "D", "gameweek": 14, "finished": False, "finished_provisional": False},
+    ])
+    logged = pd.DataFrame([
+        {"home": "A", "away": "B", "gameweek": 14, "result": "H"},
+        {"home": "C", "away": "D", "gameweek": 14, "result": pd.NA},
+    ])
+    ok, reason = should_retrain_end_of_gw(logged, fpl, has_new_results=True)
+    assert ok is False
+    assert "waiting for gameweek 14" in reason
+
+
+def test_retrain_runs_when_gameweek_complete_and_new_results():
+    fpl = pd.DataFrame([
+        {"home": "A", "away": "B", "gameweek": 14, "finished": False, "finished_provisional": True},
+        {"home": "C", "away": "D", "gameweek": 14, "finished": False, "finished_provisional": True},
+    ])
+    logged = pd.DataFrame([
+        {"home": "A", "away": "B", "gameweek": 14, "result": "H"},
+        {"home": "C", "away": "D", "gameweek": 14, "result": "A"},
+    ])
+    ok, reason = should_retrain_end_of_gw(logged, fpl, has_new_results=True)
+    assert ok is True
+    assert "gameweek 14 complete" in reason
+
+
+def test_retrain_bootstrap_without_live_model():
+    ok, reason = should_retrain_end_of_gw(pd.DataFrame(), pd.DataFrame(), has_new_results=False, bootstrap=True)
+    assert ok is True
+    assert "bootstrap" in reason

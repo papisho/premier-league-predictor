@@ -1,7 +1,9 @@
-"""Pick a Best bet and a Risk bet from the markets stored on a prediction row.
+"""Pick Best, Risk, and Smart bets from the markets stored on a prediction row.
 
 Best = highest probability among candidates.
 Risk = highest remaining candidate with p >= 0.5 from a different market family.
+Smart = 1X2 outcome where model probability most exceeds the bookmaker (value edge),
+        plus a one-line xG / absences blurb.
 """
 from __future__ import annotations
 
@@ -12,6 +14,19 @@ class Bet(NamedTuple):
     label: str
     probability: float
     family: str
+
+
+class SmartBet(NamedTuple):
+    label: str
+    side: str
+    edge: float
+    model_p: float
+    book_p: float
+    blurb: str
+
+
+# Minimum model-minus-book gap (probability points) to show a Smart chip.
+SMART_EDGE_MIN = 0.03
 
 
 def _f(row: Mapping[str, Any], key: str) -> float | None:
@@ -74,3 +89,51 @@ def select_bets(row: Mapping[str, Any]) -> tuple[Bet | None, Bet | None]:
     risk_pool = [b for b in cands if b.family != best.family and b.probability >= 0.5]
     risk = max(risk_pool, key=lambda b: b.probability) if risk_pool else None
     return best, risk
+
+
+def _smart_blurb(row: Mapping[str, Any]) -> str:
+    parts: list[str] = []
+    eh, ea = _f(row, "exp_home_goals"), _f(row, "exp_away_goals")
+    if eh is not None and ea is not None:
+        parts.append(f"xG {eh:.1f}-{ea:.1f}")
+    home = str(row.get("home") or "Home")
+    away = str(row.get("away") or "Away")
+    for side, team in (("home", home), ("away", away)):
+        absences = row.get(f"{side}_absences")
+        if isinstance(absences, str) and absences.strip():
+            names = [n.strip() for n in absences.split(",") if n.strip()]
+            short = ", ".join(names[:2])
+            if len(names) > 2:
+                short += f" +{len(names) - 2}"
+            parts.append(f"{team} out: {short}")
+    return " · ".join(parts)
+
+
+def select_smart(row: Mapping[str, Any], *, min_edge: float = SMART_EDGE_MIN) -> SmartBet | None:
+    """Largest model-vs-book 1X2 edge, or None when books are missing / edge is tiny."""
+    home = str(row.get("home") or "Home")
+    away = str(row.get("away") or "Away")
+    options = [
+        ("H", f"{home} win", _f(row, "p_h"), _f(row, "book_p_h")),
+        ("D", "Draw", _f(row, "p_d"), _f(row, "book_p_d")),
+        ("A", f"{away} win", _f(row, "p_a"), _f(row, "book_p_a")),
+    ]
+    scored: list[SmartBet] = []
+    blurb = _smart_blurb(row)
+    for side, label, model_p, book_p in options:
+        if model_p is None or book_p is None:
+            continue
+        edge = model_p - book_p
+        if edge < min_edge:
+            continue
+        scored.append(SmartBet(
+            label=label,
+            side=side,
+            edge=edge,
+            model_p=model_p,
+            book_p=book_p,
+            blurb=blurb,
+        ))
+    if not scored:
+        return None
+    return max(scored, key=lambda s: s.edge)

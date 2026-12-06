@@ -6,6 +6,8 @@ Candidate: `models_store/candidate.joblib`
 ## Rules
 
 1. This weekend’s locked predictions in `data/predictions/log.csv` must be graded first.
+   The daily Actions job enforces that automatically: it retrains only after the open
+   gameweek is fully provisional FT + graded.
 2. Promote only if `reports/improvement_comparison.csv` shows the new ensemble **better**
    (lower RPS) than the baseline on 2019+ walk-forward.
 3. Then run:

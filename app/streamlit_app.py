@@ -19,7 +19,7 @@ _SRC = ROOT / "src"
 if str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
 
-from plpred.bets import Bet, select_bets  # noqa: E402
+from plpred.bets import Bet, SmartBet, select_bets, select_smart  # noqa: E402
 LOG = ROOT / "data" / "predictions" / "log.csv"
 REPORTS = ROOT / "reports"
 SITE = ROOT / "site"
@@ -64,6 +64,8 @@ APP_CSS = """
   --bet-best-border: #9BB6DE;
   --bet-risk-bg: #FDECEE;
   --bet-risk-border: #E8A0A8;
+  --bet-smart-bg: #E8F6EF;
+  --bet-smart-border: #8EBEA4;
   --chart-ink: #1A2332;
   --chart-grid: #E4EAF2;
 }
@@ -95,6 +97,8 @@ APP_CSS = """
   --bet-best-border: #3D5F8F;
   --bet-risk-bg: #3A1F2A;
   --bet-risk-border: #8F3D4D;
+  --bet-smart-bg: #1A3A2E;
+  --bet-smart-border: #3D8F6A;
   --chart-ink: #E8EEF6;
   --chart-grid: #2A3A52;
 }
@@ -237,6 +241,16 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
 .bet-chip.risk {
   background: var(--bet-risk-bg);
   border-color: var(--bet-risk-border);
+}
+.bet-chip.smart {
+  background: var(--bet-smart-bg);
+  border-color: var(--bet-smart-border);
+}
+.bet-blurb {
+  margin: 0.25rem 0 0 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.3;
 }
 .bet-kicker {
   font-size: 0.68rem;
@@ -438,6 +452,29 @@ def bet_chip_html(kind: str, bet: Bet | None) -> str:
     )
 
 
+def smart_chip_html(smart: SmartBet | None) -> str:
+    if smart is None:
+        return (
+            '<div class="bet-chip smart">'
+            '<p class="bet-kicker">Smart bet</p>'
+            '<p class="bet-empty">No clear edge vs market</p>'
+            "</div>"
+        )
+    edge_pp = f"+{smart.edge * 100:.0f}pp vs book"
+    blurb = (
+        f'<p class="bet-blurb">{html.escape(smart.blurb)}</p>'
+        if smart.blurb else ""
+    )
+    return (
+        f'<div class="bet-chip smart">'
+        f'<p class="bet-kicker">Smart bet</p>'
+        f'<p class="bet-label">{html.escape(smart.label)}</p>'
+        f'<p class="bet-prob">{html.escape(edge_pp)}</p>'
+        f"{blurb}"
+        "</div>"
+    )
+
+
 def _pin_favourite(df: pd.DataFrame, favourite: str) -> pd.DataFrame:
     if df.empty or favourite == "(none)":
         return df
@@ -460,6 +497,7 @@ def match_card(row: pd.Series, favourite: str, *, graded: bool = False) -> None:
     star = " ★" if favourite in (row["home"], row["away"]) else ""
     kickoff = _fmt_kickoff(row["kickoff"])
     best, risk = select_bets(row) if has_pick and pd.notna(row.get("p_h")) else (None, None)
+    smart = select_smart(row) if has_pick and pd.notna(row.get("p_h")) else None
 
     result_banner = ""
     if graded and pd.notna(row.get("result")):
@@ -506,10 +544,12 @@ def match_card(row: pd.Series, favourite: str, *, graded: bool = False) -> None:
                 c4.metric("Both teams score", f"{row['p_btts']:.0%}")
             with bets_col:
                 if not graded:
-                    st.markdown(
-                        f'<div class="bet-stack">{bet_chip_html("best", best)}{bet_chip_html("risk", risk)}</div>',
-                        unsafe_allow_html=True,
+                    chips = (
+                        f'{bet_chip_html("best", best)}'
+                        f'{bet_chip_html("risk", risk)}'
+                        f"{smart_chip_html(smart)}"
                     )
+                    st.markdown(f'<div class="bet-stack">{chips}</div>', unsafe_allow_html=True)
                 elif pd.notna(row.get("rps")):
                     st.metric("RPS", f"{float(row['rps']):.3f}")
 
