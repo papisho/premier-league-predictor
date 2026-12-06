@@ -462,7 +462,12 @@ def bet_chip_html(kind: str, bet: Bet | None) -> str:
 
 def smart_chip_html(smart: SmartBet | None, row: pd.Series | None = None) -> str:
     if smart is None:
-        reason = smart_empty_reason(row or {}) if row is not None else "No clear edge vs market (±3pp)"
+        # Do not use `row or {}` — Series truthiness is ambiguous and raises ValueError.
+        reason = (
+            smart_empty_reason(row)
+            if row is not None
+            else "No clear edge vs market (±3pp)"
+        )
         return (
             '<div class="bet-chip smart">'
             '<p class="bet-kicker">Smart bet</p>'
