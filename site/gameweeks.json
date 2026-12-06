@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-05T21:42:03+00:00",
+  "generated_at": "2026-12-06T16:01:01+00:00",
   "season": 2026,
   "open_gameweek": 14,
   "predicted_gameweek": 14,
@@ -368,7 +368,7 @@
           "home_absences": "Tel",
           "away_absences": "Saka",
           "model_version": "20261204T230516Z",
-          "predicted_at": "2026-12-05T15:59:56+00:00"
+          "predicted_at": "2026-12-06T16:01:01+00:00"
         }
       ]
     },
