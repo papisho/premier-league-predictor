@@ -1,12 +1,14 @@
-"""Pick Best, Risk, and Smart bets from the markets stored on a prediction row.
+"""Pick Best, Risk, Smart, Goals, and BTTS bets from a prediction row.
 
 Best = highest probability among candidates.
 Risk = highest remaining candidate with p >= 0.5 from a different market family.
-Smart = 1X2 outcome where model probability most exceeds the bookmaker (value edge),
-        plus a one-line xG / absences blurb.
+Smart = 1X2 outcome where model probability most exceeds the bookmaker (value edge).
+Goals = highest-probability Over/Under among 1.5 / 2.5 / 3.5.
+BTTS = Yes if p_btts >= 0.5 else No.
 """
 from __future__ import annotations
 
+import re
 from typing import Any, Mapping, NamedTuple
 
 
@@ -28,6 +30,9 @@ class SmartBet(NamedTuple):
 # Minimum model-minus-book gap (probability points) to show a Smart chip.
 SMART_EDGE_MIN = 0.03
 
+_GOALS_LINE_RE = re.compile(r"^(Over|Under)\s+(\d+\.5)\s+goals$", re.I)
+_CORRECT_SCORE_RE = re.compile(r"^Correct score\s+(\d+)-(\d+)$", re.I)
+
 
 def _f(row: Mapping[str, Any], key: str) -> float | None:
     val = row.get(key)
@@ -39,6 +44,16 @@ def _f(row: Mapping[str, Any], key: str) -> float | None:
         return float(val)
     except (TypeError, ValueError):
         return None
+
+
+def _derive_ou(row: Mapping[str, Any], over_key: str, under_key: str) -> tuple[float | None, float | None]:
+    over = _f(row, over_key)
+    under = _f(row, under_key)
+    if under is None and over is not None:
+        under = 1.0 - over
+    if over is None and under is not None:
+        over = 1.0 - under
+    return over, under
 
 
 def candidate_bets(row: Mapping[str, Any]) -> list[Bet]:
@@ -57,15 +72,14 @@ def candidate_bets(row: Mapping[str, Any]) -> list[Bet]:
     add(f"{home} or draw", _f(row, "p_home_or_draw"), "home_dc")
     add(f"{away} or draw", _f(row, "p_away_or_draw"), "away_dc")
 
-    over25 = _f(row, "p_over25")
-    under25 = _f(row, "p_under25")
-    if under25 is None and over25 is not None:
-        under25 = 1.0 - over25
-    add("Over 2.5 goals", over25, "goals")
-    add("Under 2.5 goals", under25, "goals")
-
-    under15 = _f(row, "p_under15")
-    add("Under 1.5 goals", under15, "goals")
+    for line, over_key, under_key in (
+        ("1.5", "p_over15", "p_under15"),
+        ("2.5", "p_over25", "p_under25"),
+        ("3.5", "p_over35", "p_under35"),
+    ):
+        over, under = _derive_ou(row, over_key, under_key)
+        add(f"Over {line} goals", over, "goals")
+        add(f"Under {line} goals", under, "goals")
 
     btts = _f(row, "p_btts")
     add("Both teams score", btts, "btts")
@@ -89,6 +103,118 @@ def select_bets(row: Mapping[str, Any]) -> tuple[Bet | None, Bet | None]:
     risk_pool = [b for b in cands if b.family != best.family and b.probability >= 0.5]
     risk = max(risk_pool, key=lambda b: b.probability) if risk_pool else None
     return best, risk
+
+
+def select_goals_pick(row: Mapping[str, Any]) -> Bet | None:
+    """Highest-probability Over/Under among available 1.5 / 2.5 / 3.5 lines."""
+    pool: list[Bet] = []
+    for line, over_key, under_key in (
+        ("1.5", "p_over15", "p_under15"),
+        ("2.5", "p_over25", "p_under25"),
+        ("3.5", "p_over35", "p_under35"),
+    ):
+        over, under = _derive_ou(row, over_key, under_key)
+        if over is not None:
+            pool.append(Bet(f"Over {line} goals", over, "goals"))
+        if under is not None:
+            pool.append(Bet(f"Under {line} goals", under, "goals"))
+    if not pool:
+        return None
+    return max(pool, key=lambda b: b.probability)
+
+
+def select_btts_pick(row: Mapping[str, Any]) -> Bet | None:
+    btts = _f(row, "p_btts")
+    if btts is None:
+        return None
+    if btts >= 0.5:
+        return Bet("BTTS yes", btts, "btts")
+    return Bet("BTTS no", 1.0 - btts, "btts")
+
+
+def freeze_market_picks(row: Mapping[str, Any]) -> dict[str, Any]:
+    """Columns to persist on the prediction log at predict time."""
+    best, _risk = select_bets(row)
+    goals = select_goals_pick(row)
+    btts = select_btts_pick(row)
+    return {
+        "best_label": best.label if best else None,
+        "best_p": best.probability if best else None,
+        "goals_pick": goals.label if goals else None,
+        "goals_p": goals.probability if goals else None,
+        "btts_pick": btts.label if btts else None,
+        "btts_p": btts.probability if btts else None,
+    }
+
+
+def settle_goals_label(label: str, total_goals: float) -> bool | None:
+    m = _GOALS_LINE_RE.match(label.strip())
+    if not m:
+        return None
+    side, line = m.group(1).lower(), float(m.group(2))
+    # Line 2.5 → over means total > 2
+    threshold = line - 0.5
+    if side == "over":
+        return total_goals > threshold
+    return total_goals <= threshold
+
+
+def settle_btts_label(label: str, fthg: float, ftag: float) -> bool | None:
+    both = fthg > 0 and ftag > 0
+    text = label.strip().lower()
+    if text in {"both teams score", "btts yes"}:
+        return both
+    if text in {"btts no"}:
+        return not both
+    return None
+
+
+def settle_best_label(
+    label: str,
+    *,
+    home: str,
+    away: str,
+    result: str,
+    fthg: float,
+    ftag: float,
+) -> bool | None:
+    """Settle a frozen Best-bet label. Returns None if the label is unrecognised."""
+    text = label.strip()
+    low = text.lower()
+    total = float(fthg) + float(ftag)
+
+    goals = settle_goals_label(text, total)
+    if goals is not None:
+        return goals
+    btts = settle_btts_label(text, float(fthg), float(ftag))
+    if btts is not None:
+        return btts
+
+    cs = _CORRECT_SCORE_RE.match(text)
+    if cs:
+        return int(fthg) == int(cs.group(1)) and int(ftag) == int(cs.group(2))
+
+    if low == "draw":
+        return result == "D"
+    if text == f"{home} win":
+        return result == "H"
+    if text == f"{away} win":
+        return result == "A"
+    if text == f"{home} or draw":
+        return result in {"H", "D"}
+    if text == f"{away} or draw":
+        return result in {"A", "D"}
+    if low in {"either team wins", f"{home} or {away}".lower()}:
+        return result in {"H", "A"}
+    return None
+
+
+def smart_empty_reason(row: Mapping[str, Any], *, min_edge: float = SMART_EDGE_MIN) -> str:
+    """Copy for an empty Smart chip."""
+    books = [_f(row, k) for k in ("book_p_h", "book_p_d", "book_p_a")]
+    if any(b is None for b in books):
+        return "No book odds yet"
+    return f"No clear edge vs market (±{min_edge * 100:.0f}pp)"
 
 
 def _smart_blurb(row: Mapping[str, Any]) -> str:

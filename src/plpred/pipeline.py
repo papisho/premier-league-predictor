@@ -15,6 +15,7 @@ from plpred.config import MODELS_DIR, PREDICTION_LOG, ROOT, SITE_DIR, current_se
 from plpred.evaluate import backtest, markets_backtest
 from plpred.evaluate.metrics import rps, score_all
 from plpred.features import OUTCOMES
+from plpred.bets import freeze_market_picks, settle_best_label, settle_btts_label, settle_goals_label
 from plpred.markets import align_grid, summarise
 from plpred.models import ENSEMBLE_CANDIDATES, ENSEMBLE_COMPONENTS, FACTORIES, Ensemble
 from plpred.models.dixon_coles import DixonColes
@@ -40,9 +41,12 @@ LOG_COLUMNS = [
     "match_id", "season", "kickoff", "home", "away", "gameweek", "model_version", "predicted_at",
     "p_h", "p_d", "p_a", "pick", "book_p_h", "book_p_d", "book_p_a",
     "exp_home_goals", "exp_away_goals", "top_score", "top_score_p", "top_scores",
-    "p_home_or_draw", "p_away_or_draw", "p_home_or_away", "p_over25", "p_under25", "p_under15", "p_btts",
+    "p_home_or_draw", "p_away_or_draw", "p_home_or_away",
+    "p_over15", "p_under15", "p_over25", "p_under25", "p_over35", "p_under35", "p_btts",
+    "best_label", "best_p", "goals_pick", "goals_p", "btts_pick", "btts_p",
     "home_absences", "away_absences",
     "result", "fthg", "ftag", "graded_at", "rps", "correct", "book_rps", "book_correct",
+    "best_correct", "goals_correct", "btts_correct",
 ]
 
 
@@ -228,14 +232,21 @@ def load_current() -> Ensemble:
 
 # ---------------------------------------------------------------- predictions log
 
-TEXT_COLUMNS = ["match_id", "home", "away", "model_version", "predicted_at", "pick", "top_score",
-                "top_scores", "home_absences", "away_absences", "result", "graded_at"]
+TEXT_COLUMNS = [
+    "match_id", "home", "away", "model_version", "predicted_at", "pick", "top_score",
+    "top_scores", "best_label", "goals_pick", "btts_pick",
+    "home_absences", "away_absences", "result", "graded_at",
+]
 
 
 def _read_log() -> pd.DataFrame:
     if PREDICTION_LOG.exists():
         df = pd.read_csv(PREDICTION_LOG, parse_dates=["kickoff"], dtype={c: object for c in TEXT_COLUMNS})
-        return df.reindex(columns=LOG_COLUMNS)
+        df = df.reindex(columns=LOG_COLUMNS)
+        # New text columns missing from older CSVs arrive as float NaN after reindex.
+        for c in TEXT_COLUMNS:
+            df[c] = df[c].astype(object)
+        return df
     return pd.DataFrame(columns=LOG_COLUMNS)
 
 
@@ -305,7 +316,8 @@ def predict_upcoming() -> pd.DataFrame:
 
     rows = []
     for (_, m), p, grid in zip(upcoming.iterrows(), probs, grids):
-        rows.append({
+        markets = summarise(grid)
+        row = {
             "match_id": m["match_id"], "season": m["season"], "kickoff": m["kickoff"],
             "home": m["home"], "away": m["away"],
             "gameweek": int(m["gameweek"]) if pd.notna(m.get("gameweek")) else open_gw,
@@ -313,8 +325,10 @@ def predict_upcoming() -> pd.DataFrame:
             "p_h": p[0], "p_d": p[1], "p_a": p[2], "pick": OUTCOMES[int(np.argmax(p))],
             "book_p_h": m["book_p_h"], "book_p_d": m["book_p_d"], "book_p_a": m["book_p_a"],
             "home_absences": absent(m["home"]), "away_absences": absent(m["away"]),
-            **summarise(grid),
-        })
+            **markets,
+        }
+        row.update(freeze_market_picks(row))
+        rows.append(row)
     fresh = pd.DataFrame(rows)
     _write_log(merge_predictions(existing, fresh, _now_london()))
     log.info("predicted %d fixtures for gameweek %s", len(fresh), open_gw)
@@ -329,10 +343,82 @@ def merge_predictions(existing: pd.DataFrame, fresh: pd.DataFrame, now: pd.Times
     return pd.concat([keep, fresh], ignore_index=True) if not keep.empty else fresh.reset_index(drop=True)
 
 
+def _missing_market_pick(series: pd.Series) -> pd.Series:
+    return series.isna() | (series.astype(str).str.strip() == "") | (series.astype(str) == "nan")
+
+
+def backfill_market_picks(logged: pd.DataFrame) -> pd.DataFrame:
+    """Freeze Best / Goals / BTTS picks from existing probability columns (no model rewrite)."""
+    if logged.empty:
+        return logged
+    out = logged.copy()
+    for col in ("best_label", "goals_pick", "btts_pick"):
+        if col not in out.columns:
+            out[col] = pd.NA
+        out[col] = out[col].astype(object)
+    for col in ("best_p", "goals_p", "btts_p"):
+        if col not in out.columns:
+            out[col] = np.nan
+    need = (
+        _missing_market_pick(out["best_label"])
+        | _missing_market_pick(out["goals_pick"])
+        | _missing_market_pick(out["btts_pick"])
+    )
+    if not need.any():
+        return out
+    for idx in out.index[need]:
+        frozen = freeze_market_picks(out.loc[idx])
+        for key, val in frozen.items():
+            if _missing_market_pick(pd.Series([out.at[idx, key]])).iloc[0]:
+                out.at[idx, key] = val
+    return out
+
+
+def _settle_secondary_row(row: pd.Series) -> dict[str, float]:
+    """Settle frozen secondary picks when FT score is known."""
+    out = {"best_correct": np.nan, "goals_correct": np.nan, "btts_correct": np.nan}
+    if pd.isna(row.get("fthg")) or pd.isna(row.get("ftag")) or pd.isna(row.get("result")):
+        return out
+    fthg, ftag = float(row["fthg"]), float(row["ftag"])
+    result = str(row["result"])
+    home, away = str(row["home"]), str(row["away"])
+
+    if not _missing_market_pick(pd.Series([row.get("best_label")])).iloc[0]:
+        hit = settle_best_label(
+            str(row["best_label"]), home=home, away=away, result=result, fthg=fthg, ftag=ftag,
+        )
+        if hit is not None:
+            out["best_correct"] = float(hit)
+
+    if not _missing_market_pick(pd.Series([row.get("goals_pick")])).iloc[0]:
+        hit = settle_goals_label(str(row["goals_pick"]), fthg + ftag)
+        if hit is not None:
+            out["goals_correct"] = float(hit)
+
+    if not _missing_market_pick(pd.Series([row.get("btts_pick")])).iloc[0]:
+        hit = settle_btts_label(str(row["btts_pick"]), fthg, ftag)
+        if hit is not None:
+            out["btts_correct"] = float(hit)
+    return out
+
+
+def _apply_secondary_grades(df: pd.DataFrame, mask: pd.Series | None = None) -> pd.DataFrame:
+    out = df.copy()
+    for col in ("best_correct", "goals_correct", "btts_correct"):
+        if col not in out.columns:
+            out[col] = np.nan
+    rows = out.index if mask is None else out.index[mask]
+    for idx in rows:
+        settled = _settle_secondary_row(out.loc[idx])
+        for key, val in settled.items():
+            out.at[idx, key] = val
+    return out
+
+
 def grade() -> pd.DataFrame:
     """Attach final results to logged predictions. Matches are joined on season + teams, so a
     prediction still gets graded if the game was rescheduled to a different date."""
-    logged = _read_log()
+    logged = backfill_market_picks(_read_log())
     if logged.empty:
         return logged
     results = db.read_table("matches")[["season", "home", "away", "ftr", "fthg", "ftag"]]
@@ -352,8 +438,35 @@ def grade() -> pd.DataFrame:
         merged.loc[todo, "book_rps"] = [rps(b[i:i + 1], y[i:i + 1]) if has_book[i] else np.nan for i in range(len(y))]
         merged.loc[todo, "book_correct"] = np.where(has_book, (np.nan_to_num(b).argmax(axis=1) == y), np.nan)
         log.info("graded %d predictions", int(todo.sum()))
+
+    # Settle secondary markets for any FT row missing those grades (includes GW14 backfill).
+    for col in ("best_correct", "goals_correct", "btts_correct"):
+        if col not in merged.columns:
+            merged[col] = np.nan
+    need_secondary = merged["result"].notna() & (
+        merged["best_correct"].isna() | merged["goals_correct"].isna() | merged["btts_correct"].isna()
+    )
+    merged = _apply_secondary_grades(merged, need_secondary)
     _write_log(merged)
-    return merged[LOG_COLUMNS]
+    return merged.reindex(columns=LOG_COLUMNS)
+
+
+def _binary_market_stats(done: pd.DataFrame, pick_col: str, p_col: str, correct_col: str) -> dict | None:
+    sub = done.dropna(subset=[correct_col])
+    if sub.empty or pick_col not in sub.columns:
+        return None
+    correct = sub[correct_col].astype(float)
+    stats = {
+        "n": int(len(sub)),
+        "accuracy": float(correct.mean()),
+        "mean_quoted_p": float(sub[p_col].astype(float).mean()) if p_col in sub.columns else None,
+    }
+    hits = sub[correct == 1.0]
+    misses = sub[correct == 0.0]
+    if p_col in sub.columns:
+        stats["mean_quoted_p_hits"] = float(hits[p_col].astype(float).mean()) if len(hits) else None
+        stats["mean_quoted_p_misses"] = float(misses[p_col].astype(float).mean()) if len(misses) else None
+    return stats
 
 
 def track_record(logged: pd.DataFrame | None = None) -> dict:
@@ -366,8 +479,14 @@ def track_record(logged: pd.DataFrame | None = None) -> dict:
     book = done.dropna(subset=["book_p_h"])
     yb = book["result"].map({k: i for i, k in enumerate(OUTCOMES)}).to_numpy(int)
     return {
-        "n": model["n"], "model": model,
+        "n": model["n"],
+        "model": model,
         "bookmaker": score_all(book[["book_p_h", "book_p_d", "book_p_a"]].to_numpy(float), yb) if len(book) else None,
+        "markets": {
+            "best": _binary_market_stats(done, "best_label", "best_p", "best_correct"),
+            "btts": _binary_market_stats(done, "btts_pick", "btts_p", "btts_correct"),
+            "goals": _binary_market_stats(done, "goals_pick", "goals_p", "goals_correct"),
+        },
     }
 
 

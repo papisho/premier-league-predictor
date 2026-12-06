@@ -19,7 +19,15 @@ _SRC = ROOT / "src"
 if str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
 
-from plpred.bets import Bet, SmartBet, select_bets, select_smart  # noqa: E402
+from plpred.bets import (  # noqa: E402
+    Bet,
+    SmartBet,
+    select_bets,
+    select_btts_pick,
+    select_goals_pick,
+    select_smart,
+    smart_empty_reason,
+)
 LOG = ROOT / "data" / "predictions" / "log.csv"
 REPORTS = ROOT / "reports"
 SITE = ROOT / "site"
@@ -452,12 +460,13 @@ def bet_chip_html(kind: str, bet: Bet | None) -> str:
     )
 
 
-def smart_chip_html(smart: SmartBet | None) -> str:
+def smart_chip_html(smart: SmartBet | None, row: pd.Series | None = None) -> str:
     if smart is None:
+        reason = smart_empty_reason(row or {}) if row is not None else "No clear edge vs market (±3pp)"
         return (
             '<div class="bet-chip smart">'
             '<p class="bet-kicker">Smart bet</p>'
-            '<p class="bet-empty">No clear edge vs market</p>'
+            f'<p class="bet-empty">{html.escape(reason)}</p>'
             "</div>"
         )
     edge_pp = f"+{smart.edge * 100:.0f}pp vs book"
@@ -473,6 +482,31 @@ def smart_chip_html(smart: SmartBet | None) -> str:
         f"{blurb}"
         "</div>"
     )
+
+
+def _frozen_or_select_goals(row: pd.Series) -> Bet | None:
+    if pd.notna(row.get("goals_pick")) and pd.notna(row.get("goals_p")):
+        return Bet(str(row["goals_pick"]), float(row["goals_p"]), "goals")
+    return select_goals_pick(row)
+
+
+def _frozen_or_select_btts(row: pd.Series) -> Bet | None:
+    if pd.notna(row.get("btts_pick")) and pd.notna(row.get("btts_p")):
+        return Bet(str(row["btts_pick"]), float(row["btts_p"]), "btts")
+    return select_btts_pick(row)
+
+
+def _frozen_or_select_best(row: pd.Series) -> Bet | None:
+    if pd.notna(row.get("best_label")) and pd.notna(row.get("best_p")):
+        return Bet(str(row["best_label"]), float(row["best_p"]), "best")
+    best, _ = select_bets(row)
+    return best
+
+
+def _verdict_caption(flag) -> str | None:
+    if pd.isna(flag):
+        return None
+    return "Right" if int(flag) == 1 else "Wrong"
 
 
 def _pin_favourite(df: pd.DataFrame, favourite: str) -> pd.DataFrame:
@@ -497,7 +531,11 @@ def match_card(row: pd.Series, favourite: str, *, graded: bool = False) -> None:
     star = " ★" if favourite in (row["home"], row["away"]) else ""
     kickoff = _fmt_kickoff(row["kickoff"])
     best, risk = select_bets(row) if has_pick and pd.notna(row.get("p_h")) else (None, None)
+    if has_pick and pd.notna(row.get("best_label")):
+        best = _frozen_or_select_best(row)
     smart = select_smart(row) if has_pick and pd.notna(row.get("p_h")) else None
+    goals = _frozen_or_select_goals(row) if has_pick else None
+    btts = _frozen_or_select_btts(row) if has_pick else None
 
     result_banner = ""
     if graded and pd.notna(row.get("result")):
@@ -535,23 +573,51 @@ def match_card(row: pd.Series, favourite: str, *, graded: bool = False) -> None:
             metrics_col, bets_col = st.columns([3, 1.15], gap="medium")
             with metrics_col:
                 c1, c2 = st.columns(2)
-                c3, c4 = st.columns(2)
-                c1.metric("Pick", pick)
-                if graded and pd.notna(row.get("correct")):
-                    c1.caption("Right" if int(row["correct"]) == 1 else "Wrong")
+                c1.metric("Pick (H/D/A)", pick)
+                caption = _verdict_caption(row.get("correct")) if graded else None
+                if caption:
+                    c1.caption(caption)
                 c2.metric(f"Likeliest score ({row['top_score_p']:.0%})", row["top_score"])
-                c3.metric("Over 2.5 goals", f"{row['p_over25']:.0%}")
-                c4.metric("Both teams score", f"{row['p_btts']:.0%}")
+
+                g1, g2 = st.columns(2)
+                if goals is not None:
+                    g1.metric("Goals pick", f"{goals.label} · {goals.probability:.0%}")
+                    if graded:
+                        gcap = _verdict_caption(row.get("goals_correct"))
+                        if gcap:
+                            g1.caption(gcap)
+                else:
+                    g1.metric("Goals pick", "—")
+                if pd.notna(row.get("p_over25")):
+                    g2.metric("Over 2.5 goals", f"{row['p_over25']:.0%}")
+
+                b1, b2 = st.columns(2)
+                if btts is not None:
+                    b1.metric("BTTS pick", f"{btts.label} · {btts.probability:.0%}")
+                    if graded:
+                        bcap = _verdict_caption(row.get("btts_correct"))
+                        if bcap:
+                            b1.caption(bcap)
+                else:
+                    b1.metric("BTTS pick", "—")
+                if pd.notna(row.get("p_btts")):
+                    b2.metric("Both teams score", f"{row['p_btts']:.0%}")
             with bets_col:
                 if not graded:
                     chips = (
                         f'{bet_chip_html("best", best)}'
                         f'{bet_chip_html("risk", risk)}'
-                        f"{smart_chip_html(smart)}"
+                        f"{smart_chip_html(smart, row)}"
                     )
                     st.markdown(f'<div class="bet-stack">{chips}</div>', unsafe_allow_html=True)
-                elif pd.notna(row.get("rps")):
-                    st.metric("RPS", f"{float(row['rps']):.3f}")
+                else:
+                    if pd.notna(row.get("rps")):
+                        st.metric("RPS", f"{float(row['rps']):.3f}")
+                    if best is not None:
+                        st.caption(f"Best: {best.label} ({best.probability:.0%})")
+                        bcap = _verdict_caption(row.get("best_correct"))
+                        if bcap:
+                            st.caption(bcap)
 
             with st.expander("More markets and the bookmaker view"):
                 d1, d2, d3 = st.columns(3)
@@ -818,25 +884,67 @@ def page_track_record(log: pd.DataFrame) -> None:
     if done.empty:
         st.info("No graded predictions yet. The live track record starts with the first predicted round.")
         return
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Graded matches", len(done))
-    c2.metric("Model accuracy", f"{done['correct'].mean():.1%}")
-    c3.metric("Model RPS", f"{done['rps'].mean():.4f}")
-    c4.metric(
-        "Bookmaker RPS", f"{done['book_rps'].mean():.4f}",
-        f"{done['rps'].mean() - done['book_rps'].mean():+.4f} model vs book", delta_color="inverse",
+
+    market = st.radio(
+        "Market",
+        ["1X2", "Best bet", "BTTS", "Goals"],
+        horizontal=True,
+        help="1X2 RPS is the serious metric (draw probability is graded even when Pick is H or A). "
+             "Other tabs show hit rates on frozen secondary picks.",
     )
-    curve = done.assign(model=done["rps"].expanding().mean(), bookmaker=done["book_rps"].expanding().mean())
-    st.line_chart(curve.set_index("kickoff")[["model", "bookmaker"]], y_label="Cumulative RPS (lower is better)")
     show = done.assign(
         score=done["fthg"].astype("Int64").astype(str) + "-" + done["ftag"].astype("Int64").astype(str)
     )
+
+    if market == "1X2":
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("Graded matches", len(done))
+        c2.metric("Pick accuracy", f"{done['correct'].mean():.1%}")
+        c3.metric("Model RPS", f"{done['rps'].mean():.4f}")
+        c4.metric(
+            "Bookmaker RPS", f"{done['book_rps'].mean():.4f}",
+            f"{done['rps'].mean() - done['book_rps'].mean():+.4f} model vs book", delta_color="inverse",
+        )
+        curve = done.assign(model=done["rps"].expanding().mean(), bookmaker=done["book_rps"].expanding().mean())
+        st.line_chart(curve.set_index("kickoff")[["model", "bookmaker"]], y_label="Cumulative RPS (lower is better)")
+        st.dataframe(
+            show[["kickoff", "home", "away", "p_h", "p_d", "p_a", "pick", "result", "score",
+                  "top_score", "correct", "rps", "book_rps"]]
+            .sort_values("kickoff", ascending=False),
+            hide_index=True, width="stretch",
+            column_config={
+                c: st.column_config.NumberColumn(format="%.2f")
+                for c in ["p_h", "p_d", "p_a", "rps", "book_rps"]
+            },
+        )
+        return
+
+    pick_col, p_col, correct_col = {
+        "Best bet": ("best_label", "best_p", "best_correct"),
+        "BTTS": ("btts_pick", "btts_p", "btts_correct"),
+        "Goals": ("goals_pick", "goals_p", "goals_correct"),
+    }[market]
+    if correct_col not in done.columns or done[correct_col].notna().sum() == 0:
+        st.info(
+            f"No graded {market} picks yet. They appear after the pipeline backfills "
+            "frozen picks and settles finished matches."
+        )
+        return
+    sub = done.dropna(subset=[correct_col])
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Graded", len(sub))
+    c2.metric("Hit rate", f"{sub[correct_col].astype(float).mean():.1%}")
+    if p_col in sub.columns and sub[p_col].notna().any():
+        c3.metric("Mean quoted p", f"{sub[p_col].astype(float).mean():.0%}")
+    cols = ["kickoff", "home", "away", "score", pick_col, p_col, correct_col]
+    cols = [c for c in cols if c in show.columns]
     st.dataframe(
-        show[["kickoff", "home", "away", "p_h", "p_d", "p_a", "pick", "result", "score",
-              "top_score", "correct", "rps", "book_rps"]]
-        .sort_values("kickoff", ascending=False),
+        show[cols].sort_values("kickoff", ascending=False),
         hide_index=True, width="stretch",
-        column_config={c: st.column_config.NumberColumn(format="%.2f") for c in ["p_h", "p_d", "p_a", "rps", "book_rps"]},
+        column_config={
+            p_col: st.column_config.NumberColumn(format="%.2f"),
+            correct_col: st.column_config.NumberColumn(format="%d"),
+        } if p_col in cols else None,
     )
 
 

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-06T19:51:44+00:00",
+  "generated_at": "2026-12-06T20:43:39+00:00",
   "n": 10,
   "model": {
     "n": 10,
@@ -14,5 +14,28 @@
     "log_loss": 1.245772500723867,
     "brier": 0.761517826,
     "accuracy": 0.2
+  },
+  "markets": {
+    "best": {
+      "n": 10,
+      "accuracy": 0.6,
+      "mean_quoted_p": 0.7886900000000001,
+      "mean_quoted_p_hits": 0.7954333333333334,
+      "mean_quoted_p_misses": 0.7785749999999999
+    },
+    "btts": {
+      "n": 10,
+      "accuracy": 0.5,
+      "mean_quoted_p": 0.5617,
+      "mean_quoted_p_hits": 0.56846,
+      "mean_quoted_p_misses": 0.55494
+    },
+    "goals": {
+      "n": 10,
+      "accuracy": 0.8,
+      "mean_quoted_p": 0.6635899999999999,
+      "mean_quoted_p_hits": 0.6461375,
+      "mean_quoted_p_misses": 0.7334
+    }
   }
 }

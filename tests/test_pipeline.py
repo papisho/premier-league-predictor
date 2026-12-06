@@ -1,6 +1,7 @@
 import pandas as pd
+import pytest
 
-from plpred.pipeline import merge_predictions, should_retrain_end_of_gw
+from plpred.pipeline import backfill_market_picks, merge_predictions, should_retrain_end_of_gw
 
 
 def _log(rows):
@@ -64,3 +65,34 @@ def test_retrain_bootstrap_without_live_model():
     ok, reason = should_retrain_end_of_gw(pd.DataFrame(), pd.DataFrame(), has_new_results=False, bootstrap=True)
     assert ok is True
     assert "bootstrap" in reason
+
+
+def test_backfill_market_picks_from_probabilities():
+    logged = pd.DataFrame([{
+        "home": "Chelsea", "away": "Liverpool",
+        "p_h": 0.28, "p_d": 0.26, "p_a": 0.46,
+        "p_home_or_draw": 0.54, "p_away_or_draw": 0.72,
+        "p_over25": 0.63, "p_btts": 0.66,
+        "best_label": pd.NA, "goals_pick": pd.NA, "btts_pick": pd.NA,
+        "best_p": pd.NA, "goals_p": pd.NA, "btts_p": pd.NA,
+    }])
+    out = backfill_market_picks(logged)
+    assert out.loc[0, "best_label"] == "Liverpool or draw"
+    assert out.loc[0, "goals_pick"] == "Over 2.5 goals"
+    assert out.loc[0, "btts_pick"] == "BTTS yes"
+    assert float(out.loc[0, "best_p"]) == pytest.approx(0.72)
+
+
+def test_backfill_market_picks_preserves_frozen():
+    logged = pd.DataFrame([{
+        "home": "A", "away": "B",
+        "p_h": 0.5, "p_d": 0.25, "p_a": 0.25,
+        "p_home_or_draw": 0.75, "p_away_or_draw": 0.5,
+        "p_over25": 0.4, "p_btts": 0.4,
+        "best_label": "Under 2.5 goals", "best_p": 0.6,
+        "goals_pick": "Under 2.5 goals", "goals_p": 0.6,
+        "btts_pick": "BTTS no", "btts_p": 0.6,
+    }])
+    out = backfill_market_picks(logged)
+    assert out.loc[0, "best_label"] == "Under 2.5 goals"
+    assert out.loc[0, "btts_pick"] == "BTTS no"

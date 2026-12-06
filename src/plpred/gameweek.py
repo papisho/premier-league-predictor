@@ -178,11 +178,14 @@ def _match_payload(row: pd.Series, include_preds: bool) -> dict[str, Any]:
         return base
     for col in (
         "p_h", "p_d", "p_a", "pick", "top_score", "top_score_p", "p_over25", "p_btts",
-        "p_home_or_draw", "p_away_or_draw", "p_home_or_away", "p_under25", "p_under15",
+        "p_home_or_draw", "p_away_or_draw", "p_home_or_away",
+        "p_over15", "p_under15", "p_under25", "p_over35", "p_under35",
         "exp_home_goals", "exp_away_goals", "top_scores",
+        "best_label", "best_p", "goals_pick", "goals_p", "btts_pick", "btts_p",
         "book_p_h", "book_p_d", "book_p_a",
         "home_absences", "away_absences",
         "result", "fthg", "ftag", "correct", "rps", "book_rps", "book_correct",
+        "best_correct", "goals_correct", "btts_correct",
         "model_version", "predicted_at",
     ):
         if col in row.index and pd.notna(row.get(col)):
