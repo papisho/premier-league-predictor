@@ -514,6 +514,24 @@ def _verdict_caption(flag) -> str | None:
     return "Right" if int(flag) == 1 else "Wrong"
 
 
+def _short_goals_label(label: str) -> str:
+    """'Over 2.5 goals' -> 'Over 2.5' for compact metrics."""
+    text = label.strip()
+    if text.lower().endswith(" goals"):
+        return text[: -len(" goals")]
+    return text
+
+
+def _short_btts_label(label: str) -> str:
+    """'BTTS yes' / 'Both teams score' -> 'Yes'."""
+    low = label.strip().lower()
+    if low in {"btts yes", "both teams score"}:
+        return "Yes"
+    if low in {"btts no"}:
+        return "No"
+    return label
+
+
 def _pin_favourite(df: pd.DataFrame, favourite: str) -> pd.DataFrame:
     if df.empty or favourite == "(none)":
         return df
@@ -586,7 +604,10 @@ def match_card(row: pd.Series, favourite: str, *, graded: bool = False) -> None:
 
                 g1, g2 = st.columns(2)
                 if goals is not None:
-                    g1.metric("Goals pick", f"{goals.label} · {goals.probability:.0%}")
+                    g1.metric(
+                        "Goals pick",
+                        f"{_short_goals_label(goals.label)} · {goals.probability:.0%}",
+                    )
                     if graded:
                         gcap = _verdict_caption(row.get("goals_correct"))
                         if gcap:
@@ -598,7 +619,10 @@ def match_card(row: pd.Series, favourite: str, *, graded: bool = False) -> None:
 
                 b1, b2 = st.columns(2)
                 if btts is not None:
-                    b1.metric("BTTS pick", f"{btts.label} · {btts.probability:.0%}")
+                    b1.metric(
+                        "BTTS pick",
+                        f"{_short_btts_label(btts.label)} · {btts.probability:.0%}",
+                    )
                     if graded:
                         bcap = _verdict_caption(row.get("btts_correct"))
                         if bcap:
@@ -884,6 +908,25 @@ def page_sidebar_feed(upcoming: pd.DataFrame, ratings: pd.DataFrame) -> None:
     st.markdown("</div>", unsafe_allow_html=True)
 
 
+def _track_gw_groups(df: pd.DataFrame) -> list[tuple[str, pd.DataFrame]]:
+    """Newest gameweek first. Rows without a GW go last under 'No GW'."""
+    if df.empty:
+        return []
+    work = df.copy()
+    if "gameweek" not in work.columns:
+        return [("No GW", work.sort_values("kickoff", ascending=False))]
+    work["_gw_sort"] = pd.to_numeric(work["gameweek"], errors="coerce")
+    groups: list[tuple[str, pd.DataFrame]] = []
+    known = work[work["_gw_sort"].notna()]
+    for gw in sorted(known["_gw_sort"].unique(), reverse=True):
+        chunk = known[known["_gw_sort"] == gw].drop(columns="_gw_sort").sort_values("kickoff", ascending=False)
+        groups.append((f"GW{int(gw)}", chunk))
+    unknown = work[work["_gw_sort"].isna()].drop(columns="_gw_sort", errors="ignore")
+    if not unknown.empty:
+        groups.append(("No GW", unknown.sort_values("kickoff", ascending=False)))
+    return groups
+
+
 def page_track_record(log: pd.DataFrame) -> None:
     done = log[log["result"].notna()] if not log.empty else log
     if done.empty:
@@ -895,7 +938,7 @@ def page_track_record(log: pd.DataFrame) -> None:
         ["1X2", "Best bet", "BTTS", "Goals"],
         horizontal=True,
         help="1X2 RPS is the serious metric (draw probability is graded even when Pick is H or A). "
-             "Other tabs show hit rates on frozen secondary picks.",
+             "Other tabs show hit rates on frozen secondary picks. Expand a gameweek for the match table.",
     )
     show = done.assign(
         score=done["fthg"].astype("Int64").astype(str) + "-" + done["ftag"].astype("Int64").astype(str)
@@ -910,18 +953,34 @@ def page_track_record(log: pd.DataFrame) -> None:
             "Bookmaker RPS", f"{done['book_rps'].mean():.4f}",
             f"{done['rps'].mean() - done['book_rps'].mean():+.4f} model vs book", delta_color="inverse",
         )
-        curve = done.assign(model=done["rps"].expanding().mean(), bookmaker=done["book_rps"].expanding().mean())
-        st.line_chart(curve.set_index("kickoff")[["model", "bookmaker"]], y_label="Cumulative RPS (lower is better)")
-        st.dataframe(
-            show[["kickoff", "home", "away", "p_h", "p_d", "p_a", "pick", "result", "score",
-                  "top_score", "correct", "rps", "book_rps"]]
-            .sort_values("kickoff", ascending=False),
-            hide_index=True, width="stretch",
-            column_config={
-                c: st.column_config.NumberColumn(format="%.2f")
-                for c in ["p_h", "p_d", "p_a", "rps", "book_rps"]
-            },
-        )
+        with st.expander("Cumulative RPS chart", expanded=False):
+            curve = done.assign(
+                model=done["rps"].expanding().mean(),
+                bookmaker=done["book_rps"].expanding().mean(),
+            )
+            st.line_chart(
+                curve.set_index("kickoff")[["model", "bookmaker"]],
+                y_label="Cumulative RPS (lower is better)",
+            )
+        cols = ["kickoff", "home", "away", "p_h", "p_d", "p_a", "pick", "result", "score",
+                "top_score", "correct", "rps", "book_rps"]
+        col_cfg = {
+            c: st.column_config.NumberColumn(format="%.2f")
+            for c in ["p_h", "p_d", "p_a", "rps", "book_rps"]
+        }
+        for i, (label, chunk) in enumerate(_track_gw_groups(show)):
+            n = len(chunk)
+            hits = int(chunk["correct"].fillna(0).sum()) if "correct" in chunk.columns else 0
+            rps_mean = float(chunk["rps"].mean()) if "rps" in chunk.columns and chunk["rps"].notna().any() else float("nan")
+            title = f"{label} · {n} matches · {hits}/{n} picks"
+            if rps_mean == rps_mean:
+                title += f" · RPS {rps_mean:.3f}"
+            with st.expander(title, expanded=(i == 0)):
+                st.dataframe(
+                    chunk[[c for c in cols if c in chunk.columns]],
+                    hide_index=True, width="stretch",
+                    column_config=col_cfg,
+                )
         return
 
     pick_col, p_col, correct_col = {
@@ -935,22 +994,28 @@ def page_track_record(log: pd.DataFrame) -> None:
             "frozen picks and settles finished matches."
         )
         return
-    sub = done.dropna(subset=[correct_col])
+    sub = show.dropna(subset=[correct_col])
     c1, c2, c3 = st.columns(3)
     c1.metric("Graded", len(sub))
     c2.metric("Hit rate", f"{sub[correct_col].astype(float).mean():.1%}")
     if p_col in sub.columns and sub[p_col].notna().any():
         c3.metric("Mean quoted p", f"{sub[p_col].astype(float).mean():.0%}")
     cols = ["kickoff", "home", "away", "score", pick_col, p_col, correct_col]
-    cols = [c for c in cols if c in show.columns]
-    st.dataframe(
-        show[cols].sort_values("kickoff", ascending=False),
-        hide_index=True, width="stretch",
-        column_config={
-            p_col: st.column_config.NumberColumn(format="%.2f"),
-            correct_col: st.column_config.NumberColumn(format="%d"),
-        } if p_col in cols else None,
-    )
+    cols = [c for c in cols if c in sub.columns]
+    col_cfg = {
+        p_col: st.column_config.NumberColumn(format="%.2f"),
+        correct_col: st.column_config.NumberColumn(format="%d"),
+    }
+    for i, (label, chunk) in enumerate(_track_gw_groups(sub)):
+        n = len(chunk)
+        hits = int(chunk[correct_col].astype(float).sum())
+        title = f"{label} · {n} graded · {hits}/{n} hits ({hits / n:.0%})"
+        with st.expander(title, expanded=(i == 0)):
+            st.dataframe(
+                chunk[cols],
+                hide_index=True, width="stretch",
+                column_config=col_cfg,
+            )
 
 
 def page_backtest() -> None:
