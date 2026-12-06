@@ -16,7 +16,7 @@ log that is graded against the bookmakers.
 - **Honest evaluation:** walk-forward backtesting, a frozen public prediction log, and a promotion
   gate that blocks worse models.
 
-**Live demo:** coming soon (Streamlit Community Cloud)
+**Live demo:** [premier-league-predict.streamlit.app](https://premier-league-predict.streamlit.app)
 
 ![Website](docs/site_screenshot.png)
 
