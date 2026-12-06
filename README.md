@@ -18,7 +18,7 @@ log that is graded against the bookmakers.
 
 **Live demo:** [premier-league-predict.streamlit.app](https://premier-league-predict.streamlit.app)
 
-![Website](docs/site_screenshot.png)
+![PL Predictor demo](docs/pl_predictor_demo.gif)
 
 ## Results
 
