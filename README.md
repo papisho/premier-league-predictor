@@ -37,7 +37,7 @@ Hyperparameters were tuned on 2016-18, so these 2019+ seasons are untouched test
 | Elo only | 0.2049 | 0.991 | 52.6% |
 | Historical base rates | 0.2340 | 1.073 | 43.4% |
 
-_2,790 matches, updated 2026-12-06._
+_2,790 matches, updated 2026-12-07._
 <!-- RESULTS:END -->
 
 ![Model comparison](reports/figures/model_rps.png)
@@ -86,7 +86,7 @@ worse than logistic regression and ended up with almost no ensemble weight.
 Every retraining run is recorded, including candidates the promotion gate rejected.
 
 <!-- VERSIONS:START -->
-1 training run so far, 1 promoted. Full history: [`reports/model_history.csv`](reports/model_history.csv).
+2 training runs so far, 2 promoted. Full history: [`reports/model_history.csv`](reports/model_history.csv).
 <!-- VERSIONS:END -->
 
 ## What this project demonstrates
