@@ -1,13 +1,27 @@
 {
-  "fetched_at": "2026-12-08T07:57:03Z",
+  "fetched_at": "2026-12-08T19:11:30Z",
   "source": "bbc_sport_rss",
   "items": [
+    {
+      "title": "Manchester City say their defence is irrefutable - this is their argument",
+      "summary": "BBC Sport looks at Manchester City's arguments as the club prepare to appeal against the Premier League's decision to charge them with breaking more than 100 financial rules.",
+      "link": "https://www.bbc.co.uk/sport/football/articles/c3ly7pge0e7go",
+      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/f7d4/live/eb3d5d90-f31b-11f1-b94d-ad6c8e568ee6.jpg",
+      "published": "2026-12-08T16:11:05Z"
+    },
     {
       "title": "The unexpected and surprising details in the 958-page Man City document",
       "summary": "The independent commission's report into Manchester City's financial breaches stretched over 958 pages - and hidden within it are some startling details.",
       "link": "https://www.bbc.co.uk/sport/football/articles/ckvg241m46y5o",
       "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/2538/live/75119ab0-f266-11f1-96a0-edd3735fea89.jpg",
       "published": "2026-12-07T18:37:10Z"
+    },
+    {
+      "title": "Speed merchant Mbaye only getting started at Villa",
+      "summary": "Ibrahim Mbaye has given Aston Villa a tantalising glimpse into the future, but will he be the difference against his former club Paris St-Germain in the Champions League on Tuesday?",
+      "link": "https://www.bbc.co.uk/sport/football/articles/c68x0711jdylo",
+      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/7085/live/26e8fa10-f264-11f1-96a0-edd3735fea89.jpg",
+      "published": "2026-12-08T08:22:28Z"
     },
     {
       "title": "Who are the Man City officials in 'sham' funding 'circle of trust'?",
@@ -43,20 +57,6 @@
       "link": "https://www.bbc.co.uk/sport/football/articles/c60rkx81qxg7o",
       "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/c1fe/live/03b2f6a0-f1b9-11f1-99b6-a35a62fa4264.jpg",
       "published": "2026-12-06T18:46:09Z"
-    },
-    {
-      "title": "'We know what they're capable of now' - can Spurs push for Champions League?",
-      "summary": "Match of the Day pundit Danny Murphy explains why Tottenham's performance in Sunday's draw with Arsenal was so encouraging for their players and fans.",
-      "link": "https://www.bbc.co.uk/sport/football/articles/c9n70jpnvkyvo",
-      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/adfb/live/75096820-f1c8-11f1-99b6-a35a62fa4264.png",
-      "published": "2026-12-06T23:27:20Z"
-    },
-    {
-      "title": "Extraordinary era is over - but Arsenal set pace in throwback season",
-      "summary": "An element of normality is returning to the Premier League after an extraordinary era of entertainment - but Arsenal's draw at Tottenham proves the Gunners remain the team to beat.",
-      "link": "https://www.bbc.co.uk/sport/football/articles/crx20epv4p14o",
-      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/10ab/live/0b0cea90-f1b0-11f1-9389-99c9e5c3e7dd.jpg",
-      "published": "2026-12-06T21:31:26Z"
     }
   ]
 }
