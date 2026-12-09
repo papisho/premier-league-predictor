@@ -1,7 +1,35 @@
 {
-  "fetched_at": "2026-12-09T00:25:57Z",
+  "fetched_at": "2026-12-09T21:53:03Z",
   "source": "bbc_sport_rss",
   "items": [
+    {
+      "title": "Concern or defiance? Man City fans' verdict on the club they love",
+      "summary": "How Manchester City fans view their club following the release of the full report into the 114 charges of financial irregularities.",
+      "link": "https://www.bbc.co.uk/sport/football/articles/cm9d73e63ydxo",
+      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/e88f/live/63ef80a0-f336-11f1-bdf3-0bcad70d3196.jpg",
+      "published": "2026-12-09T13:36:11Z"
+    },
+    {
+      "title": "What xG tells us about how well Premier League teams are playing",
+      "summary": "Which teams are actually playing well and who is in relegation trouble? BBC Sport examines xG in the Premier League to find out.",
+      "link": "https://www.bbc.co.uk/sport/football/articles/c8wy521e9p62o",
+      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/611c/live/79b625d0-f311-11f1-88b9-059a8c8889e3.jpg",
+      "published": "2026-12-09T08:24:05Z"
+    },
+    {
+      "title": "Arsenal equaliser v Man City among VAR errors - panel",
+      "summary": "Arsenal's late equaliser at home to Manchester City should have been ruled out for a foul on Gianluigi Donnarumma, the KMI Panel has ruled.",
+      "link": "https://www.bbc.co.uk/sport/football/articles/cwx2e13n83z7o",
+      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/64a5/live/8b602f10-f3b6-11f1-a20d-45780e565f8f.jpg",
+      "published": "2026-12-09T10:22:54Z"
+    },
+    {
+      "title": "Why Man City scandal has been met by wall of silence in Abu Dhabi",
+      "summary": "The scandal hasn't done Abu Dhabi's reputation in the UK any good, but whether that applies more broadly is up for debate.",
+      "link": "https://www.bbc.co.uk/news/articles/c5rmgpnkwr4xo",
+      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/b5e1/live/bb3cb970-f3e7-11f1-bdba-ebb1423ae681.jpg",
+      "published": "2026-12-09T14:44:10Z"
+    },
     {
       "title": "Manchester City say their defence is irrefutable - this is their argument",
       "summary": "BBC Sport looks at Manchester City's arguments as the club prepare to appeal against the Premier League's decision to charge them with breaking more than 100 financial rules.",
@@ -29,34 +57,6 @@
       "link": "https://www.bbc.co.uk/sport/football/articles/c6pv9x1yzwlzo",
       "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/3184/live/752dbdc0-f230-11f1-9783-c7064e7ae82a.jpg",
       "published": "2026-12-07T13:57:30Z"
-    },
-    {
-      "title": "Bezos consortium wins approval to buy Liverpool stake",
-      "summary": "A consortium including Amazon founder Jeff Bezos and Facebook co-founder Eduardo Saverin wins approval from regulators to buy a stake in Liverpool.",
-      "link": "https://www.bbc.co.uk/sport/football/articles/cmy0e1yrx3n5o",
-      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/c842/live/9c3010e0-f22a-11f1-9783-c7064e7ae82a.jpg",
-      "published": "2026-12-07T11:09:03Z"
-    },
-    {
-      "title": "Pochettino criticises Premier League over Yoro injury",
-      "summary": "Manchester United believe the Premier League's refusal to allow them more time to warm-up before the delayed clash with Coventry was to blame for the muscle injury suffered by Leny Yoro.",
-      "link": "https://www.bbc.co.uk/sport/football/articles/cw5y1vjy4r52o",
-      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/fc4c/live/e8495120-f23a-11f1-99a1-253766e7ad8b.jpg",
-      "published": "2026-12-07T15:56:57Z"
-    },
-    {
-      "title": "Maresca 'did not speak' about Man City charges when joining",
-      "summary": "Manchester City manager Enzo Maresca says he \"did not speak\" to the club about its financial charges when he replaced Pep Guardiola and \"fully trusts\" those in charge.",
-      "link": "https://www.bbc.co.uk/sport/football/articles/c39w9qx4ydpzo",
-      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/d90d/live/e66984e0-f24b-11f1-9dd6-fbf6818d6ef3.jpg",
-      "published": "2026-12-07T15:07:05Z"
-    },
-    {
-      "title": "The powerful figures and detail behind Man City deception - over 958 pages",
-      "summary": "BBC Sport looks at the key points from the 958-page judgement of an independent commission into Man City's financial breaches.",
-      "link": "https://www.bbc.co.uk/sport/football/articles/c60rkx81qxg7o",
-      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/c1fe/live/03b2f6a0-f1b9-11f1-99b6-a35a62fa4264.jpg",
-      "published": "2026-12-06T18:46:09Z"
     }
   ]
 }
