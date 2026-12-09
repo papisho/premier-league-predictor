@@ -1,7 +1,12 @@
 import pandas as pd
 import pytest
 
-from plpred.pipeline import backfill_market_picks, merge_predictions, should_retrain_end_of_gw
+from plpred.pipeline import (
+    backfill_market_picks,
+    canonicalize_prediction_log,
+    merge_predictions,
+    should_retrain_end_of_gw,
+)
 
 
 def _log(rows):
@@ -96,3 +101,30 @@ def test_backfill_market_picks_preserves_frozen():
     out = backfill_market_picks(logged)
     assert out.loc[0, "best_label"] == "Under 2.5 goals"
     assert out.loc[0, "btts_pick"] == "BTTS no"
+
+
+def test_canonicalize_prediction_log_drops_afc_duplicates():
+    logged = pd.DataFrame([
+        {
+            "match_id": "20261213_Sunderland_Nott'm Forest",
+            "kickoff": pd.Timestamp("2026-12-13 14:00"),
+            "home": "Sunderland", "away": "Nott'm Forest",
+            "predicted_at": "2026-12-06", "result": pd.NA, "p_h": 0.4,
+        },
+        {
+            "match_id": "20261213_Sunderland AFC_Nott'm Forest",
+            "kickoff": pd.Timestamp("2026-12-13 14:00"),
+            "home": "Sunderland AFC", "away": "Nott'm Forest",
+            "predicted_at": "2026-12-07", "result": pd.NA, "p_h": 0.41,
+        },
+        {
+            "match_id": "20261214_Hull City AFC_Tottenham",
+            "kickoff": pd.Timestamp("2026-12-14 20:00"),
+            "home": "Hull City AFC", "away": "Tottenham",
+            "predicted_at": "2026-12-07", "result": pd.NA, "p_h": 0.3,
+        },
+    ])
+    out = canonicalize_prediction_log(logged)
+    assert len(out) == 2
+    assert set(out["home"]) == {"Sunderland", "Hull"}
+    assert "AFC" not in " ".join(out["match_id"])

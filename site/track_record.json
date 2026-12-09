@@ -1,18 +1,18 @@
 {
-  "generated_at": "2026-12-08T19:11:28+00:00",
+  "generated_at": "2026-12-09T00:25:55+00:00",
   "n": 10,
   "model": {
     "n": 10,
     "rps": 0.2314750895,
     "log_loss": 1.259714940062779,
-    "brier": 0.766076516,
+    "brier": 0.7660765159999999,
     "accuracy": 0.2
   },
   "bookmaker": {
     "n": 10,
     "rps": 0.23191670800000003,
-    "log_loss": 1.245772500723867,
-    "brier": 0.761517826,
+    "log_loss": 1.2457725007238665,
+    "brier": 0.7615178260000001,
     "accuracy": 0.2
   },
   "markets": {
@@ -33,7 +33,7 @@
     "goals": {
       "n": 10,
       "accuracy": 0.8,
-      "mean_quoted_p": 0.6635899999999999,
+      "mean_quoted_p": 0.66359,
       "mean_quoted_p_hits": 0.6461375,
       "mean_quoted_p_misses": 0.7334
     }

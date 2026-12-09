@@ -146,6 +146,7 @@ def run(skip_optional: bool = False) -> dict[str, int]:
                 fixtures = fixtures.loc[keep]
 
     fixtures = football_data_org.enrich_fixtures(fixtures, org)
+    fixtures = football_data_org.dedupe_fixtures(fixtures)
     fixtures = attach_gameweek(fixtures, fpl_fx, org)
     if not fpl_fx.empty:
         season_mask = matches["season"] == matches["season"].max()

@@ -90,24 +90,49 @@ def load_matches() -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def _fixture_key(df: pd.DataFrame) -> pd.Series:
+    """Date + teams identity after canonicalization (collapses Sunderland vs Sunderland AFC)."""
+    date = pd.to_datetime(df["date"] if "date" in df.columns else df["kickoff"], errors="coerce").dt.normalize()
+    home = df["home"].map(canonical)
+    away = df["away"].map(canonical)
+    return date.astype(str) + "|" + home + "|" + away
+
+
 def enrich_fixtures(fixtures: pd.DataFrame, org: pd.DataFrame) -> pd.DataFrame:
     """Fill missing upcoming fixtures from football-data.org when football-data.co.uk is thin."""
     if org.empty:
         return fixtures
     upcoming = org[org["ftr"].isna() & org["kickoff"].notna()].copy()
     if fixtures.empty:
-        return upcoming.drop(columns=["fthg", "ftag", "ftr", "status", "matchday"], errors="ignore")
-    have = set(fixtures["match_id"])
-    extra = upcoming[~upcoming["match_id"].isin(have)]
+        out = upcoming.drop(columns=["fthg", "ftag", "ftr", "status", "matchday"], errors="ignore")
+        return dedupe_fixtures(out)
+    have = set(_fixture_key(fixtures))
+    extra = upcoming.loc[~_fixture_key(upcoming).isin(have)]
     if extra.empty:
         # Prefer org kickoff times when we already have the fixture but no useful time.
-        merged = fixtures.merge(
-            upcoming[["home", "away", "kickoff", "matchday"]],
-            on=["home", "away"], how="left", suffixes=("", "_org"),
+        left = fixtures.assign(_h=fixtures["home"].map(canonical), _a=fixtures["away"].map(canonical))
+        right = upcoming.assign(_h=upcoming["home"].map(canonical), _a=upcoming["away"].map(canonical))
+        merged = left.merge(
+            right[["_h", "_a", "kickoff", "matchday"]],
+            on=["_h", "_a"], how="left", suffixes=("", "_org"),
         )
         if "kickoff_org" in merged.columns:
             merged["kickoff"] = merged["kickoff"].fillna(merged["kickoff_org"])
-            merged = merged.drop(columns=["kickoff_org", "matchday"], errors="ignore")
-        return merged
+        merged = merged.drop(columns=["kickoff_org", "matchday", "_h", "_a"], errors="ignore")
+        return dedupe_fixtures(merged)
     cols = [c for c in fixtures.columns if c in extra.columns]
-    return pd.concat([fixtures, extra[cols]], ignore_index=True).drop_duplicates("match_id")
+    return dedupe_fixtures(pd.concat([fixtures, extra[cols]], ignore_index=True))
+
+
+def dedupe_fixtures(fixtures: pd.DataFrame) -> pd.DataFrame:
+    """One row per kickoff date + canonical home/away; prefer already-canonical spellings."""
+    if fixtures is None or fixtures.empty:
+        return fixtures
+    out = fixtures.copy()
+    out["home"] = out["home"].map(canonical)
+    out["away"] = out["away"].map(canonical)
+    date = pd.to_datetime(out["date"] if "date" in out.columns else out["kickoff"], errors="coerce").dt.normalize()
+    out["date"] = date
+    out["match_id"] = date.dt.strftime("%Y%m%d") + "_" + out["home"] + "_" + out["away"]
+    out = out.drop_duplicates("match_id", keep="first")
+    return out.reset_index(drop=True)

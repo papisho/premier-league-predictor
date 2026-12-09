@@ -17,6 +17,7 @@ from plpred.evaluate.metrics import rps, score_all
 from plpred.features import OUTCOMES
 from plpred.bets import freeze_market_picks, settle_best_label, settle_btts_label, settle_goals_label
 from plpred.markets import align_grid, summarise
+from plpred.teams import canonical
 from plpred.models import ENSEMBLE_CANDIDATES, ENSEMBLE_COMPONENTS, FACTORIES, Ensemble
 from plpred.models.dixon_coles import DixonColes
 from plpred.models.ensemble import fit_weights, select_components
@@ -246,7 +247,11 @@ def _read_log() -> pd.DataFrame:
         # New text columns missing from older CSVs arrive as float NaN after reindex.
         for c in TEXT_COLUMNS:
             df[c] = df[c].astype(object)
-        return df
+        cleaned = canonicalize_prediction_log(df)
+        if len(cleaned) != len(df) or not cleaned["match_id"].equals(df["match_id"].reset_index(drop=True)):
+            _write_log(cleaned)
+            log.info("canonicalized prediction log (%d -> %d rows)", len(df), len(cleaned))
+        return cleaned.reindex(columns=LOG_COLUMNS)
     return pd.DataFrame(columns=LOG_COLUMNS)
 
 
@@ -254,6 +259,24 @@ def _write_log(df: pd.DataFrame) -> None:
     PREDICTION_LOG.parent.mkdir(parents=True, exist_ok=True)
     df = df.reindex(columns=LOG_COLUMNS).sort_values(["kickoff", "home"])
     df.to_csv(PREDICTION_LOG, index=False, float_format="%.4f")
+
+
+def canonicalize_prediction_log(logged: pd.DataFrame) -> pd.DataFrame:
+    """Collapse Sunderland AFC / Hull City AFC style duplicates onto football-data names."""
+    if logged is None or logged.empty:
+        return logged
+    out = logged.copy()
+    out["home"] = out["home"].map(lambda x: canonical(str(x)) if pd.notna(x) else x)
+    out["away"] = out["away"].map(lambda x: canonical(str(x)) if pd.notna(x) else x)
+    kick = pd.to_datetime(out["kickoff"], errors="coerce")
+    out["match_id"] = kick.dt.strftime("%Y%m%d") + "_" + out["home"].astype(str) + "_" + out["away"].astype(str)
+    out["_graded"] = out["result"].notna().astype(int) if "result" in out.columns else 0
+    if "predicted_at" in out.columns:
+        out = out.sort_values(["match_id", "_graded", "predicted_at"], ascending=[True, False, True])
+    else:
+        out = out.sort_values(["match_id", "_graded"], ascending=[True, False])
+    out = out.drop_duplicates("match_id", keep="first").drop(columns=["_graded"], errors="ignore")
+    return out.reset_index(drop=True)
 
 
 def _fpl_tables() -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -549,14 +572,18 @@ def team_ratings() -> pd.DataFrame:
         season[["kickoff", "home", "elo_home"]].set_axis(["kickoff", "team", "elo"], axis=1),
         season[["kickoff", "away", "elo_away"]].set_axis(["kickoff", "team", "elo"], axis=1),
     ]).sort_values("kickoff")
+    long["team"] = long["team"].map(canonical)
     elo = long.groupby("team")["elo"].last()
     model = load_current()
     if "dixon_coles" in model.components:
         dc_model = model.components["dixon_coles"]
     else:
         dc_model = DixonColes().fit(_completed(df))
-    dc = dc_model.ratings().set_index("team")
+    dc = dc_model.ratings().copy()
+    dc["team"] = dc["team"].map(canonical)
+    dc = dc.groupby("team", as_index=False).mean(numeric_only=True).set_index("team")
     out = dc.reindex(elo.index).join(elo).reset_index()
+    out = out.drop_duplicates("team", keep="first")
     return out.sort_values("strength", ascending=False)
 
 

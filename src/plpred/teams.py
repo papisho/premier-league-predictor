@@ -31,6 +31,8 @@ ALIASES: dict[str, str] = {
     "Swansea City": "Swansea",
     "Huddersfield Town": "Huddersfield",
     "Hull City": "Hull",
+    "Hull City AFC": "Hull",
+    "Sunderland AFC": "Sunderland",
     "Stoke City": "Stoke",
     "Coventry City": "Coventry",
     "AFC Bournemouth": "Bournemouth",
@@ -39,7 +41,7 @@ ALIASES: dict[str, str] = {
     "Bolton Wanderers": "Bolton",
     "Charlton Athletic": "Charlton",
     "Wigan Athletic": "Wigan",
-    # football-data.org often appends FC
+    # football-data.org often appends FC / AFC
     "Arsenal FC": "Arsenal",
     "Chelsea FC": "Chelsea",
     "Liverpool FC": "Liverpool",
@@ -62,13 +64,22 @@ ALIASES: dict[str, str] = {
     "Leicester City FC": "Leicester",
     "Leeds United FC": "Leeds",
     "Ipswich Town FC": "Ipswich",
-    "AFC Bournemouth": "Bournemouth",
+    "Sunderland AFC": "Sunderland",
+    "Hull City AFC": "Hull",
 }
 
 
 def canonical(name: str) -> str:
-    name = name.strip()
-    if name.endswith(" FC") and name not in ALIASES:
-        stem = name[:-3]
-        return ALIASES.get(stem, stem)
-    return ALIASES.get(name, name)
+    """Map any source spelling onto the football-data.co.uk team name."""
+    name = (name or "").strip()
+    if not name:
+        return name
+    if name in ALIASES:
+        return ALIASES[name]
+    # football-data.org: "Sunderland AFC", "Arsenal FC" — strip suffix then alias again.
+    # Keep leading "AFC Bournemouth" via ALIASES above (do not strip a leading AFC).
+    for suffix in (" FC", " AFC"):
+        if name.endswith(suffix):
+            stem = name[: -len(suffix)].strip()
+            return ALIASES.get(stem, stem)
+    return name
