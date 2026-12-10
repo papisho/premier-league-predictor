@@ -1,7 +1,28 @@
 {
-  "fetched_at": "2026-12-09T21:53:03Z",
+  "fetched_at": "2026-12-10T23:39:46Z",
   "source": "bbc_sport_rss",
   "items": [
+    {
+      "title": "Sutton's predictions v The Twang frontman Phil Etheridge",
+      "summary": "BBC Sport football expert Chris Sutton takes on The Twang frontman Phil Etheridge, plus the BBC readers and AI, with his predictions for this weekend's Premier League fixtures.",
+      "link": "https://www.bbc.co.uk/sport/football/articles/c6kgvyp91vwwo",
+      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/6a4b/live/bbb685e0-f3fe-11f1-8195-9b194497d3ab.png",
+      "published": "2026-12-10T17:35:20Z"
+    },
+    {
+      "title": "Emery signs new Villa deal until 2031",
+      "summary": "Aston Villa manager Unai Emery signs a new contract that runs until 2031.",
+      "link": "https://www.bbc.co.uk/sport/football/articles/c6z0v0r9n5vko",
+      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/981c/live/995deaa0-f486-11f1-82ed-d7a9ea026b70.jpg",
+      "published": "2026-12-10T11:03:43Z"
+    },
+    {
+      "title": "Man Utd unlikely to get Wilcox replacement before transfer window shuts",
+      "summary": "Manchester United do not expect to appoint Jason Wilcox's replacement as director of football until after the transfer window closes on 1 February.",
+      "link": "https://www.bbc.co.uk/sport/football/articles/c6g7l42881vvo",
+      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/44e2/live/aafede50-f48a-11f1-82ed-d7a9ea026b70.jpg",
+      "published": "2026-12-10T13:00:11Z"
+    },
     {
       "title": "Concern or defiance? Man City fans' verdict on the club they love",
       "summary": "How Manchester City fans view their club following the release of the full report into the 114 charges of financial irregularities.",
@@ -36,27 +57,6 @@
       "link": "https://www.bbc.co.uk/sport/football/articles/c3ly7pge0e7go",
       "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/f7d4/live/eb3d5d90-f31b-11f1-b94d-ad6c8e568ee6.jpg",
       "published": "2026-12-08T16:11:05Z"
-    },
-    {
-      "title": "The unexpected and surprising details in the 958-page Man City document",
-      "summary": "The independent commission's report into Manchester City's financial breaches stretched over 958 pages - and hidden within it are some startling details.",
-      "link": "https://www.bbc.co.uk/sport/football/articles/ckvg241m46y5o",
-      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/2538/live/75119ab0-f266-11f1-96a0-edd3735fea89.jpg",
-      "published": "2026-12-07T18:37:10Z"
-    },
-    {
-      "title": "Speed merchant Mbaye only getting started at Villa",
-      "summary": "Ibrahim Mbaye has given Aston Villa a tantalising glimpse into the future, but will he be the difference against his former club Paris St-Germain in the Champions League on Tuesday?",
-      "link": "https://www.bbc.co.uk/sport/football/articles/c68x0711jdylo",
-      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/7085/live/26e8fa10-f264-11f1-96a0-edd3735fea89.jpg",
-      "published": "2026-12-08T08:22:28Z"
-    },
-    {
-      "title": "Who are the Man City officials in 'sham' funding 'circle of trust'?",
-      "summary": "BBC Sport looks at the nine Manchester City officials who the independent commission found played a central role in the club's financial breaches.",
-      "link": "https://www.bbc.co.uk/sport/football/articles/c6pv9x1yzwlzo",
-      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/3184/live/752dbdc0-f230-11f1-9783-c7064e7ae82a.jpg",
-      "published": "2026-12-07T13:57:30Z"
     }
   ]
 }

@@ -37,7 +37,7 @@ Hyperparameters were tuned on 2016-18, so these 2019+ seasons are untouched test
 | Elo only | 0.2049 | 0.991 | 52.6% |
 | Historical base rates | 0.2340 | 1.073 | 43.4% |
 
-_2,790 matches, updated 2026-12-09._
+_2,790 matches, updated 2026-12-10._
 <!-- RESULTS:END -->
 
 ![Model comparison](reports/figures/model_rps.png)
