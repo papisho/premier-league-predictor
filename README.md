@@ -76,7 +76,7 @@ worse than logistic regression and ended up with almost no ensemble weight.
 ### Since going live
 
 <!-- LIVE:START -->
-**10 graded predictions**, all published before kickoff. Model RPS 0.2315 vs bookmakers 0.2319 (0.0004 ahead of the market); accuracy 20.0% vs 20.0%.
+**14 graded predictions**, all published before kickoff. Model RPS 0.2223 vs bookmakers 0.2190 (0.0033 behind the market); accuracy 28.6% vs 28.6%.
 
 ![Live track record](reports/figures/live_track_record.png)
 <!-- LIVE:END -->

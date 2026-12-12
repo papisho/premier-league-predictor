@@ -1,41 +1,41 @@
 {
-  "generated_at": "2026-12-12T00:00:09+00:00",
-  "n": 10,
+  "generated_at": "2026-12-12T22:49:54+00:00",
+  "n": 14,
   "model": {
-    "n": 10,
-    "rps": 0.2314750895,
-    "log_loss": 1.259714940062779,
-    "brier": 0.7660765159999999,
-    "accuracy": 0.2
+    "n": 14,
+    "rps": 0.22233285785714285,
+    "log_loss": 1.2289220695401089,
+    "brier": 0.7530366,
+    "accuracy": 0.2857142857142857
   },
   "bookmaker": {
-    "n": 10,
-    "rps": 0.23191670800000003,
-    "log_loss": 1.2457725007238665,
-    "brier": 0.7615178260000001,
-    "accuracy": 0.2
+    "n": 14,
+    "rps": 0.2190429375,
+    "log_loss": 1.2153312596998656,
+    "brier": 0.7451436471428572,
+    "accuracy": 0.2857142857142857
   },
   "markets": {
     "best": {
-      "n": 10,
-      "accuracy": 0.6,
-      "mean_quoted_p": 0.7886900000000001,
-      "mean_quoted_p_hits": 0.7954333333333334,
+      "n": 14,
+      "accuracy": 0.7142857142857143,
+      "mean_quoted_p": 0.7942928571428572,
+      "mean_quoted_p_hits": 0.8005800000000001,
       "mean_quoted_p_misses": 0.7785749999999999
     },
     "btts": {
-      "n": 10,
-      "accuracy": 0.5,
-      "mean_quoted_p": 0.5617,
-      "mean_quoted_p_hits": 0.56846,
-      "mean_quoted_p_misses": 0.55494
+      "n": 14,
+      "accuracy": 0.42857142857142855,
+      "mean_quoted_p": 0.5688142857142857,
+      "mean_quoted_p_hits": 0.5785833333333333,
+      "mean_quoted_p_misses": 0.5614875
     },
     "goals": {
-      "n": 10,
-      "accuracy": 0.8,
-      "mean_quoted_p": 0.66359,
-      "mean_quoted_p_hits": 0.6461375,
-      "mean_quoted_p_misses": 0.7334
+      "n": 14,
+      "accuracy": 0.7857142857142857,
+      "mean_quoted_p": 0.7036285714285715,
+      "mean_quoted_p_hits": 0.6936454545454546,
+      "mean_quoted_p_misses": 0.7402333333333333
     }
   }
 }
