@@ -132,19 +132,47 @@ def select_btts_pick(row: Mapping[str, Any]) -> Bet | None:
     return Bet("BTTS no", 1.0 - btts, "btts")
 
 
+def settle_smart_side(side: str, result: str) -> bool | None:
+    """Settle a frozen Smart 1X2 side (H/D/A) against the full-time result."""
+    s = str(side).strip().upper()
+    r = str(result).strip().upper()
+    if s not in {"H", "D", "A"} or r not in {"H", "D", "A"}:
+        return None
+    return s == r
+
+
 def freeze_market_picks(row: Mapping[str, Any]) -> dict[str, Any]:
-    """Columns to persist on the prediction log at predict time."""
+    """Columns to persist on the prediction log at predict time.
+
+    Smart is only frozen when book odds exist and model edge clears SMART_EDGE_MIN;
+    otherwise smart_* stay null and Track record skips the fixture for Smart.
+    """
     best, _risk = select_bets(row)
     goals = select_goals_pick(row)
     btts = select_btts_pick(row)
-    return {
+    smart = select_smart(row)
+    out = {
         "best_label": best.label if best else None,
         "best_p": best.probability if best else None,
         "goals_pick": goals.label if goals else None,
         "goals_p": goals.probability if goals else None,
         "btts_pick": btts.label if btts else None,
         "btts_p": btts.probability if btts else None,
+        "smart_label": None,
+        "smart_side": None,
+        "smart_edge": None,
+        "smart_model_p": None,
+        "smart_book_p": None,
     }
+    if smart is not None:
+        out.update({
+            "smart_label": smart.label,
+            "smart_side": smart.side,
+            "smart_edge": smart.edge,
+            "smart_model_p": smart.model_p,
+            "smart_book_p": smart.book_p,
+        })
+    return out
 
 
 def settle_goals_label(label: str, total_goals: float) -> bool | None:

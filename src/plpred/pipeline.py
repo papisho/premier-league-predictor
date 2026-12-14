@@ -15,7 +15,13 @@ from plpred.config import MODELS_DIR, PREDICTION_LOG, ROOT, SITE_DIR, current_se
 from plpred.evaluate import backtest, markets_backtest
 from plpred.evaluate.metrics import rps, score_all
 from plpred.features import OUTCOMES
-from plpred.bets import freeze_market_picks, settle_best_label, settle_btts_label, settle_goals_label
+from plpred.bets import (
+    freeze_market_picks,
+    settle_best_label,
+    settle_btts_label,
+    settle_goals_label,
+    settle_smart_side,
+)
 from plpred.markets import align_grid, summarise
 from plpred.teams import canonical
 from plpred.models import ENSEMBLE_CANDIDATES, ENSEMBLE_COMPONENTS, FACTORIES, Ensemble
@@ -45,9 +51,10 @@ LOG_COLUMNS = [
     "p_home_or_draw", "p_away_or_draw", "p_home_or_away",
     "p_over15", "p_under15", "p_over25", "p_under25", "p_over35", "p_under35", "p_btts",
     "best_label", "best_p", "goals_pick", "goals_p", "btts_pick", "btts_p",
+    "smart_label", "smart_side", "smart_edge", "smart_model_p", "smart_book_p",
     "home_absences", "away_absences",
     "result", "fthg", "ftag", "graded_at", "rps", "correct", "book_rps", "book_correct",
-    "best_correct", "goals_correct", "btts_correct",
+    "best_correct", "goals_correct", "btts_correct", "smart_correct",
 ]
 
 
@@ -235,7 +242,7 @@ def load_current() -> Ensemble:
 
 TEXT_COLUMNS = [
     "match_id", "home", "away", "model_version", "predicted_at", "pick", "top_score",
-    "top_scores", "best_label", "goals_pick", "btts_pick",
+    "top_scores", "best_label", "goals_pick", "btts_pick", "smart_label", "smart_side",
     "home_absences", "away_absences", "result", "graded_at",
 ]
 
@@ -371,27 +378,33 @@ def _missing_market_pick(series: pd.Series) -> pd.Series:
 
 
 def backfill_market_picks(logged: pd.DataFrame) -> pd.DataFrame:
-    """Freeze Best / Goals / BTTS picks from existing probability columns (no model rewrite)."""
+    """Freeze Best / Goals / BTTS / Smart picks from existing probability columns.
+
+    Smart is only filled when book odds already exist on the row; otherwise left null.
+    """
     if logged.empty:
         return logged
     out = logged.copy()
-    for col in ("best_label", "goals_pick", "btts_pick"):
+    for col in ("best_label", "goals_pick", "btts_pick", "smart_label", "smart_side"):
         if col not in out.columns:
             out[col] = pd.NA
         out[col] = out[col].astype(object)
-    for col in ("best_p", "goals_p", "btts_p"):
+    for col in ("best_p", "goals_p", "btts_p", "smart_edge", "smart_model_p", "smart_book_p"):
         if col not in out.columns:
             out[col] = np.nan
     need = (
         _missing_market_pick(out["best_label"])
         | _missing_market_pick(out["goals_pick"])
         | _missing_market_pick(out["btts_pick"])
+        | _missing_market_pick(out["smart_side"])
     )
     if not need.any():
         return out
     for idx in out.index[need]:
         frozen = freeze_market_picks(out.loc[idx])
         for key, val in frozen.items():
+            if key not in out.columns:
+                continue
             if _missing_market_pick(pd.Series([out.at[idx, key]])).iloc[0]:
                 out.at[idx, key] = val
     return out
@@ -399,7 +412,10 @@ def backfill_market_picks(logged: pd.DataFrame) -> pd.DataFrame:
 
 def _settle_secondary_row(row: pd.Series) -> dict[str, float]:
     """Settle frozen secondary picks when FT score is known."""
-    out = {"best_correct": np.nan, "goals_correct": np.nan, "btts_correct": np.nan}
+    out = {
+        "best_correct": np.nan, "goals_correct": np.nan,
+        "btts_correct": np.nan, "smart_correct": np.nan,
+    }
     if pd.isna(row.get("fthg")) or pd.isna(row.get("ftag")) or pd.isna(row.get("result")):
         return out
     fthg, ftag = float(row["fthg"]), float(row["ftag"])
@@ -422,12 +438,17 @@ def _settle_secondary_row(row: pd.Series) -> dict[str, float]:
         hit = settle_btts_label(str(row["btts_pick"]), fthg, ftag)
         if hit is not None:
             out["btts_correct"] = float(hit)
+
+    if not _missing_market_pick(pd.Series([row.get("smart_side")])).iloc[0]:
+        hit = settle_smart_side(str(row["smart_side"]), result)
+        if hit is not None:
+            out["smart_correct"] = float(hit)
     return out
 
 
 def _apply_secondary_grades(df: pd.DataFrame, mask: pd.Series | None = None) -> pd.DataFrame:
     out = df.copy()
-    for col in ("best_correct", "goals_correct", "btts_correct"):
+    for col in ("best_correct", "goals_correct", "btts_correct", "smart_correct"):
         if col not in out.columns:
             out[col] = np.nan
     rows = out.index if mask is None else out.index[mask]
@@ -463,11 +484,18 @@ def grade() -> pd.DataFrame:
         log.info("graded %d predictions", int(todo.sum()))
 
     # Settle secondary markets for any FT row missing those grades (includes GW14 backfill).
-    for col in ("best_correct", "goals_correct", "btts_correct"):
+    for col in ("best_correct", "goals_correct", "btts_correct", "smart_correct"):
         if col not in merged.columns:
             merged[col] = np.nan
     need_secondary = merged["result"].notna() & (
-        merged["best_correct"].isna() | merged["goals_correct"].isna() | merged["btts_correct"].isna()
+        merged["best_correct"].isna()
+        | merged["goals_correct"].isna()
+        | merged["btts_correct"].isna()
+        | (
+            ~_missing_market_pick(merged["smart_side"]) & merged["smart_correct"].isna()
+            if "smart_side" in merged.columns
+            else False
+        )
     )
     merged = _apply_secondary_grades(merged, need_secondary)
     _write_log(merged)
@@ -509,6 +537,7 @@ def track_record(logged: pd.DataFrame | None = None) -> dict:
             "best": _binary_market_stats(done, "best_label", "best_p", "best_correct"),
             "btts": _binary_market_stats(done, "btts_pick", "btts_p", "btts_correct"),
             "goals": _binary_market_stats(done, "goals_pick", "goals_p", "goals_correct"),
+            "smart": _binary_market_stats(done, "smart_label", "smart_model_p", "smart_correct"),
         },
     }
 

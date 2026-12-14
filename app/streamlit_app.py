@@ -28,6 +28,13 @@ from plpred.bets import (  # noqa: E402
     select_smart,
     smart_empty_reason,
 )
+from plpred.chat import (  # noqa: E402
+    PROVIDERS,
+    build_model_context,
+    chat_completion,
+    fetch_web_snippets,
+    wants_external,
+)
 LOG = ROOT / "data" / "predictions" / "log.csv"
 REPORTS = ROOT / "reports"
 SITE = ROOT / "site"
@@ -647,6 +654,12 @@ def match_card(row: pd.Series, favourite: str, *, graded: bool = False) -> None:
                         bcap = _verdict_caption(row.get("best_correct"))
                         if bcap:
                             st.caption(bcap)
+                    if smart is not None or pd.notna(row.get("smart_label")):
+                        sl = smart.label if smart is not None else str(row.get("smart_label"))
+                        st.caption(f"Smart: {sl}")
+                        scap = _verdict_caption(row.get("smart_correct"))
+                        if scap:
+                            st.caption(f"Smart {scap}")
 
             with st.expander("More markets and the bookmaker view"):
                 d1, d2, d3 = st.columns(3)
@@ -935,10 +948,11 @@ def page_track_record(log: pd.DataFrame) -> None:
 
     market = st.radio(
         "Market",
-        ["1X2", "Best bet", "BTTS", "Goals"],
+        ["1X2", "Best bet", "BTTS", "Goals", "Smart bet"],
         horizontal=True,
         help="1X2 RPS is the serious metric (draw probability is graded even when Pick is H or A). "
-             "Other tabs show hit rates on frozen secondary picks. Expand a gameweek for the match table.",
+             "Smart only counts fixtures locked with book odds and ≥3pp model edge. "
+             "Expand a gameweek for the match table.",
     )
     show = done.assign(
         score=done["fthg"].astype("Int64").astype(str) + "-" + done["ftag"].astype("Int64").astype(str)
@@ -987,12 +1001,19 @@ def page_track_record(log: pd.DataFrame) -> None:
         "Best bet": ("best_label", "best_p", "best_correct"),
         "BTTS": ("btts_pick", "btts_p", "btts_correct"),
         "Goals": ("goals_pick", "goals_p", "goals_correct"),
+        "Smart bet": ("smart_label", "smart_model_p", "smart_correct"),
     }[market]
     if correct_col not in done.columns or done[correct_col].notna().sum() == 0:
-        st.info(
-            f"No graded {market} picks yet. They appear after the pipeline backfills "
-            "frozen picks and settles finished matches."
-        )
+        if market == "Smart bet":
+            st.info(
+                "No graded Smart bets yet. Smart locks only when book odds exist and "
+                "model edge is ≥3pp at predict time; fixtures without Smart are skipped."
+            )
+        else:
+            st.info(
+                f"No graded {market} picks yet. They appear after the pipeline backfills "
+                "frozen picks and settles finished matches."
+            )
         return
     sub = show.dropna(subset=[correct_col])
     c1, c2, c3 = st.columns(3)
@@ -1001,11 +1022,14 @@ def page_track_record(log: pd.DataFrame) -> None:
     if p_col in sub.columns and sub[p_col].notna().any():
         c3.metric("Mean quoted p", f"{sub[p_col].astype(float).mean():.0%}")
     cols = ["kickoff", "home", "away", "score", pick_col, p_col, correct_col]
+    if market == "Smart bet" and "smart_edge" in sub.columns:
+        cols.insert(-1, "smart_edge")
     cols = [c for c in cols if c in sub.columns]
     col_cfg = {
-        p_col: st.column_config.NumberColumn(format="%.2f"),
-        correct_col: st.column_config.NumberColumn(format="%d"),
+        c: st.column_config.NumberColumn(format="%.2f")
+        for c in (p_col, "smart_edge") if c in cols
     }
+    col_cfg[correct_col] = st.column_config.NumberColumn(format="%d")
     for i, (label, chunk) in enumerate(_track_gw_groups(sub)):
         n = len(chunk)
         hits = int(chunk[correct_col].astype(float).sum())
@@ -1068,6 +1092,74 @@ def page_progress() -> None:
         st.dataframe(bt.iloc[::-1], hide_index=True, width="stretch")
 
 
+def page_ask_ai(log: pd.DataFrame) -> None:
+    st.markdown(
+        "Ask about this project's frozen predictions and track record. "
+        "**Default:** answers use only the model log. "
+        "Say **use external** in your message (or enable the toggle) to allow web-assisted answers."
+    )
+    with st.expander("API key & provider (BYOK)", expanded=True):
+        provider = st.selectbox("Provider", list(PROVIDERS), key="ask_ai_provider")
+        api_key = st.text_input(
+            "Your API key",
+            type="password",
+            key="ask_ai_key",
+            help="Stored only in this browser session on the Streamlit server. Never written to the repo.",
+        )
+        allow_external = st.checkbox(
+            "Allow external / web for this session",
+            value=False,
+            key="ask_ai_external_toggle",
+            help="Also triggered when your message contains the phrase “use external”.",
+        )
+        st.caption(
+            "Your key is sent from this app to the chosen provider for each reply. "
+            "Clear the field or close the tab when finished."
+        )
+
+    if "ask_ai_messages" not in st.session_state:
+        st.session_state.ask_ai_messages = []
+
+    for msg in st.session_state.ask_ai_messages:
+        with st.chat_message(msg["role"]):
+            st.markdown(msg["content"])
+
+    prompt = st.chat_input("Ask about picks, hit rates, or best bets…")
+    if not prompt:
+        return
+
+    st.session_state.ask_ai_messages.append({"role": "user", "content": prompt})
+    with st.chat_message("user"):
+        st.markdown(prompt)
+
+    external = wants_external(prompt, toggle=allow_external)
+    model_ctx = build_model_context(log)
+    web_ctx = None
+    if external:
+        web_ctx = fetch_web_snippets(prompt)
+
+    with st.chat_message("assistant"):
+        if external:
+            st.caption("Mode: External")
+        else:
+            st.caption("Mode: Model only")
+        try:
+            reply = chat_completion(
+                provider,
+                api_key,
+                st.session_state.ask_ai_messages,
+                model_context=model_ctx,
+                web_context=web_ctx,
+                external=external,
+            )
+        except ValueError as exc:
+            reply = f"Could not get a reply: {exc}"
+        except Exception as exc:  # noqa: BLE001
+            reply = f"Unexpected error: {type(exc).__name__}: {exc}"
+        st.markdown(reply)
+    st.session_state.ask_ai_messages.append({"role": "assistant", "content": reply})
+
+
 def page_ratings() -> None:
     ratings = load_csv(SITE / "ratings.csv")
     if ratings.empty:
@@ -1120,7 +1212,7 @@ def main() -> None:
 
     ratings = load_csv(SITE / "ratings.csv")
 
-    tabs = st.tabs(["Upcoming", "Track record", "Progress", "Backtest", "Team ratings"])
+    tabs = st.tabs(["Upcoming", "Track record", "Ask AI", "Progress", "Backtest", "Team ratings"])
     with tabs[0]:
         left, right = st.columns([1.4, 1], gap="large")
         with left:
@@ -1139,10 +1231,12 @@ def main() -> None:
     with tabs[1]:
         page_track_record(log)
     with tabs[2]:
-        page_progress()
+        page_ask_ai(log)
     with tabs[3]:
-        page_backtest()
+        page_progress()
     with tabs[4]:
+        page_backtest()
+    with tabs[5]:
         page_ratings()
 
 

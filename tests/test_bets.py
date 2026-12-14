@@ -13,6 +13,7 @@ from plpred.bets import (
     settle_best_label,
     settle_btts_label,
     settle_goals_label,
+    settle_smart_side,
     smart_empty_reason,
 )
 
@@ -155,6 +156,23 @@ def test_freeze_market_picks_keys():
     assert frozen["best_label"] == "Liverpool or draw"
     assert frozen["goals_pick"] == "Over 2.5 goals"
     assert frozen["btts_pick"] == "BTTS yes"
+    assert frozen["smart_side"] == "A"
+    assert frozen["smart_label"] == "Liverpool win"
+    assert frozen["smart_edge"] == pytest.approx(0.087)
+
+
+def test_freeze_smart_skipped_without_books():
+    row = {k: v for k, v in CHELSEA_LIVERPOOL.items() if not k.startswith("book_")}
+    frozen = freeze_market_picks(row)
+    assert frozen["smart_side"] is None
+    assert frozen["smart_label"] is None
+    assert frozen["best_label"] is not None
+
+
+def test_settle_smart_side():
+    assert settle_smart_side("A", "A") is True
+    assert settle_smart_side("H", "D") is False
+    assert settle_smart_side("X", "H") is None
 
 
 def test_settle_goals_and_btts():
