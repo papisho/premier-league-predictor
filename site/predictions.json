@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-14T06:48:21+00:00",
-  "model_version": "20261204T230516Z",
+  "generated_at": "2026-12-14T10:20:29+00:00",
+  "model_version": "20261207T035255Z",
   "open_gameweek": 15,
   "matches": [
     {
@@ -11,7 +11,7 @@
       "away": "Tottenham",
       "gameweek": 15,
       "model_version": "20261207T035255Z",
-      "predicted_at": "2026-12-13T22:24:38+00:00",
+      "predicted_at": "2026-12-14T10:20:28+00:00",
       "p_h": 0.2252,
       "p_d": 0.2391,
       "p_a": 0.5358,
