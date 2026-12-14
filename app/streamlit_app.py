@@ -32,7 +32,8 @@ from plpred.chat import (  # noqa: E402
     PROVIDERS,
     build_model_context,
     chat_completion,
-    fetch_web_snippets,
+    format_web_reply,
+    search_web,
     wants_external,
 )
 LOG = ROOT / "data" / "predictions" / "log.csv"
@@ -1096,7 +1097,7 @@ def page_ask_ai(log: pd.DataFrame) -> None:
     st.markdown(
         "Ask about this project's frozen predictions and track record. "
         "**Default:** answers use only the model log. "
-        "Say **use external** in your message (or enable the toggle) to allow web-assisted answers."
+        "Check **Allow external / web** (or say **use external**) to search the live web through your provider."
     )
     with st.expander("API key & provider (BYOK)", expanded=True):
         provider = st.selectbox("Provider", list(PROVIDERS), key="ask_ai_provider")
@@ -1110,7 +1111,7 @@ def page_ask_ai(log: pd.DataFrame) -> None:
             "Allow external / web for this session",
             value=False,
             key="ask_ai_external_toggle",
-            help="Also triggered when your message contains the phrase “use external”.",
+            help="Uses your provider's web search. Also turns on when a message contains “use external”.",
         )
         st.caption(
             "Your key is sent from this app to the chosen provider for each reply. "
@@ -1134,9 +1135,6 @@ def page_ask_ai(log: pd.DataFrame) -> None:
 
     external = wants_external(prompt, toggle=allow_external)
     model_ctx = build_model_context(log)
-    web_ctx = None
-    if external:
-        web_ctx = fetch_web_snippets(prompt)
 
     with st.chat_message("assistant"):
         if external:
@@ -1144,14 +1142,22 @@ def page_ask_ai(log: pd.DataFrame) -> None:
         else:
             st.caption("Mode: Model only")
         try:
-            reply = chat_completion(
-                provider,
-                api_key,
-                st.session_state.ask_ai_messages,
-                model_context=model_ctx,
-                web_context=web_ctx,
-                external=external,
-            )
+            if external:
+                text, sources = search_web(
+                    provider,
+                    api_key,
+                    prompt,
+                    st.session_state.ask_ai_messages,
+                    model_context=model_ctx,
+                )
+                reply = format_web_reply(text, sources)
+            else:
+                reply = chat_completion(
+                    provider,
+                    api_key,
+                    st.session_state.ask_ai_messages,
+                    model_context=model_ctx,
+                )
         except ValueError as exc:
             reply = f"Could not get a reply: {exc}"
         except Exception as exc:  # noqa: BLE001
