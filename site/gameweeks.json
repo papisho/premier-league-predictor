@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-15T02:57:46+00:00",
+  "generated_at": "2026-12-15T16:19:10+00:00",
   "season": 2026,
   "open_gameweek": 16,
   "predicted_gameweek": 16,
@@ -1109,7 +1109,7 @@
           "btts_p": 0.6084,
           "home_absences": "Schuster",
           "model_version": "20261215T025744Z",
-          "predicted_at": "2026-12-15T02:57:45+00:00"
+          "predicted_at": "2026-12-15T16:19:09+00:00"
         },
         {
           "match_id": "20261219_Bournemouth_Coventry",
@@ -1144,7 +1144,7 @@
           "btts_p": 0.607,
           "away_absences": "Awoniyi",
           "model_version": "20261215T025744Z",
-          "predicted_at": "2026-12-15T02:57:45+00:00"
+          "predicted_at": "2026-12-15T16:19:09+00:00"
         },
         {
           "match_id": "20261219_Leeds_Fulham",
@@ -1180,7 +1180,7 @@
           "home_absences": "Okafor, Aaronson",
           "away_absences": "King, Bobb, Larsson",
           "model_version": "20261215T025744Z",
-          "predicted_at": "2026-12-15T02:57:45+00:00"
+          "predicted_at": "2026-12-15T16:19:09+00:00"
         },
         {
           "match_id": "20261219_Man City_Hull",
@@ -1215,7 +1215,7 @@
           "btts_p": 0.5163,
           "away_absences": "Iroegbunam, Stroud",
           "model_version": "20261215T025744Z",
-          "predicted_at": "2026-12-15T02:57:45+00:00"
+          "predicted_at": "2026-12-15T16:19:09+00:00"
         },
         {
           "match_id": "20261219_Liverpool_Tottenham",
@@ -1249,7 +1249,7 @@
           "btts_pick": "BTTS yes",
           "btts_p": 0.5721,
           "model_version": "20261215T025744Z",
-          "predicted_at": "2026-12-15T02:57:45+00:00"
+          "predicted_at": "2026-12-15T16:19:09+00:00"
         },
         {
           "match_id": "20261220_Brighton_Ipswich",
@@ -1285,7 +1285,7 @@
           "home_absences": "Dunk, Yalcouy\u00e9",
           "away_absences": "Palacios",
           "model_version": "20261215T025744Z",
-          "predicted_at": "2026-12-15T02:57:45+00:00"
+          "predicted_at": "2026-12-15T16:19:09+00:00"
         },
         {
           "match_id": "20261220_Nott'm Forest_Everton",
@@ -1320,7 +1320,7 @@
           "btts_p": 0.5405,
           "home_absences": "Murillo, McAtee",
           "model_version": "20261215T025744Z",
-          "predicted_at": "2026-12-15T02:57:45+00:00"
+          "predicted_at": "2026-12-15T16:19:09+00:00"
         },
         {
           "match_id": "20261220_Sunderland_Crystal Palace",
@@ -1355,7 +1355,7 @@
           "btts_p": 0.5049,
           "home_absences": "E.Le F\u00e9e, Xhaka",
           "model_version": "20261215T025744Z",
-          "predicted_at": "2026-12-15T02:57:45+00:00"
+          "predicted_at": "2026-12-15T16:19:09+00:00"
         },
         {
           "match_id": "20261220_Arsenal_Man United",
@@ -1390,7 +1390,7 @@
           "btts_p": 0.513,
           "home_absences": "Saka",
           "model_version": "20261215T025744Z",
-          "predicted_at": "2026-12-15T02:57:45+00:00"
+          "predicted_at": "2026-12-15T16:19:09+00:00"
         },
         {
           "match_id": "20261221_Chelsea_Aston Villa",
@@ -1425,7 +1425,7 @@
           "btts_p": 0.6963,
           "home_absences": "Jo\u00e3o Pedro, Hato",
           "model_version": "20261215T025744Z",
-          "predicted_at": "2026-12-15T02:57:45+00:00"
+          "predicted_at": "2026-12-15T16:19:09+00:00"
         }
       ]
     },
