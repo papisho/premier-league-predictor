@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-19T12:52:15+00:00",
+  "generated_at": "2026-12-20T12:57:31+00:00",
   "season": 2026,
   "open_gameweek": 16,
   "predicted_gameweek": 16,
@@ -1108,6 +1108,14 @@
           "btts_pick": "BTTS yes",
           "btts_p": 0.6084,
           "home_absences": "Schuster",
+          "result": "A",
+          "fthg": 1.0,
+          "ftag": 4.0,
+          "correct": 0.0,
+          "rps": 0.4088,
+          "best_correct": 1.0,
+          "goals_correct": 1.0,
+          "btts_correct": 1.0,
           "model_version": "20261215T025744Z",
           "predicted_at": "2026-12-18T13:29:33+00:00"
         },
@@ -1146,6 +1154,16 @@
           "book_p_d": 0.1888,
           "book_p_a": 0.1285,
           "away_absences": "Awoniyi",
+          "result": "D",
+          "fthg": 1.0,
+          "ftag": 1.0,
+          "correct": 0.0,
+          "rps": 0.2514,
+          "book_rps": 0.2413,
+          "book_correct": 0.0,
+          "best_correct": 1.0,
+          "goals_correct": 1.0,
+          "btts_correct": 1.0,
           "model_version": "20261215T025744Z",
           "predicted_at": "2026-12-19T12:52:15+00:00"
         },
@@ -1190,6 +1208,17 @@
           "book_p_a": 0.2147,
           "home_absences": "Okafor, Aaronson",
           "away_absences": "King, Bobb",
+          "result": "H",
+          "fthg": 3.0,
+          "ftag": 0.0,
+          "correct": 1.0,
+          "rps": 0.1747,
+          "book_rps": 0.1371,
+          "book_correct": 1.0,
+          "best_correct": 1.0,
+          "goals_correct": 1.0,
+          "btts_correct": 1.0,
+          "smart_correct": 0.0,
           "model_version": "20261215T025744Z",
           "predicted_at": "2026-12-19T12:52:15+00:00"
         },
@@ -1228,6 +1257,16 @@
           "book_p_d": 0.145,
           "book_p_a": 0.0983,
           "away_absences": "McBurnie, Giles, Iroegbunam, Stroud",
+          "result": "H",
+          "fthg": 2.0,
+          "ftag": 1.0,
+          "correct": 1.0,
+          "rps": 0.0276,
+          "book_rps": 0.0344,
+          "book_correct": 1.0,
+          "best_correct": 1.0,
+          "goals_correct": 1.0,
+          "btts_correct": 0.0,
           "model_version": "20261215T025744Z",
           "predicted_at": "2026-12-19T12:52:15+00:00"
         },
@@ -1267,6 +1306,16 @@
           "book_p_a": 0.241,
           "home_absences": "Virgil",
           "away_absences": "Williams-Barnett",
+          "result": "H",
+          "fthg": 2.0,
+          "ftag": 1.0,
+          "correct": 1.0,
+          "rps": 0.1403,
+          "book_rps": 0.1487,
+          "book_correct": 1.0,
+          "best_correct": 1.0,
+          "goals_correct": 1.0,
+          "btts_correct": 1.0,
           "model_version": "20261215T025744Z",
           "predicted_at": "2026-12-19T12:52:15+00:00"
         },
@@ -1312,7 +1361,7 @@
           "home_absences": "Dunk, Yalcouy\u00e9",
           "away_absences": "Palacios",
           "model_version": "20261215T025744Z",
-          "predicted_at": "2026-12-19T12:52:15+00:00"
+          "predicted_at": "2026-12-20T12:57:31+00:00"
         },
         {
           "match_id": "20261220_Nott'm Forest_Everton",
@@ -1350,7 +1399,7 @@
           "book_p_a": 0.2757,
           "home_absences": "Murillo, McAtee, Wood",
           "model_version": "20261215T025744Z",
-          "predicted_at": "2026-12-19T12:52:15+00:00"
+          "predicted_at": "2026-12-20T12:57:31+00:00"
         },
         {
           "match_id": "20261220_Sunderland_Crystal Palace",
@@ -1394,7 +1443,7 @@
           "home_absences": "Xhaka, Talbi",
           "away_absences": "Mitchell, Timber",
           "model_version": "20261215T025744Z",
-          "predicted_at": "2026-12-19T12:52:15+00:00"
+          "predicted_at": "2026-12-20T12:57:31+00:00"
         },
         {
           "match_id": "20261220_Arsenal_Man United",
@@ -1437,7 +1486,7 @@
           "book_p_a": 0.1323,
           "home_absences": "Saka",
           "model_version": "20261215T025744Z",
-          "predicted_at": "2026-12-19T12:52:15+00:00"
+          "predicted_at": "2026-12-20T12:57:31+00:00"
         },
         {
           "match_id": "20261221_Chelsea_Aston Villa",
@@ -1481,7 +1530,7 @@
           "home_absences": "Emegha, Hato",
           "away_absences": "Lindel\u00f6f",
           "model_version": "20261215T025744Z",
-          "predicted_at": "2026-12-19T12:52:15+00:00"
+          "predicted_at": "2026-12-20T12:57:31+00:00"
         }
       ]
     },
