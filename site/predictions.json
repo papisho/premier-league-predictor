@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-21T01:40:29+00:00",
+  "generated_at": "2026-12-21T16:25:04+00:00",
   "model_version": "20261215T025744Z",
   "open_gameweek": 16,
   "matches": [
@@ -11,7 +11,7 @@
       "away": "Aston Villa",
       "gameweek": 16,
       "model_version": "20261215T025744Z",
-      "predicted_at": "2026-12-21T01:40:29+00:00",
+      "predicted_at": "2026-12-21T16:25:04+00:00",
       "p_h": 0.4176,
       "p_d": 0.317,
       "p_a": 0.2654,
