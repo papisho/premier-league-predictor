@@ -1,7 +1,14 @@
 {
-  "fetched_at": "2026-12-21T16:25:05Z",
+  "fetched_at": "2026-12-22T03:37:14Z",
   "source": "bbc_sport_rss",
   "items": [
+    {
+      "title": "Alysson double helps 10-man Villa beat Chelsea to extend unbeaten run",
+      "summary": "Alysson scores twice as 10-man Aston Villa extend their unbeaten run to 12 Premier League games with victory over Chelsea in a dramatic match at Stamford Bridge.",
+      "link": "https://www.bbc.co.uk/sport/football/videos/cxj05vve9lr1o",
+      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/6d2e/live/3f08df20-fd90-11f1-857b-116d6e26972c.jpg",
+      "published": "2026-12-21T22:52:40Z"
+    },
     {
       "title": "Arsenal edge five-goal contest to leave Man Utd bottom at Christmas",
       "summary": "Reigning champions Arsenal hold on for a 3-2 win over Manchester United to restore their six-point lead at the top of the Premier League and leave Mauricio Pochettino's side bottom at Christmas.",
@@ -50,13 +57,6 @@
       "link": "https://www.bbc.co.uk/sport/football/videos/cw7v2vjddpv5o",
       "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/53aa/live/5a76c380-fbd3-11f1-857b-116d6e26972c.jpg",
       "published": "2026-12-19T20:00:34Z"
-    },
-    {
-      "title": "Calvert-Lewin at the double as Leeds see off 10-man Fulham",
-      "summary": "Dominic Calvert-Lewin scores twice as Leeds United beat 10-man Fulham 3-0 at Elland Road, to move up to fifth in the Premier League table.",
-      "link": "https://www.bbc.co.uk/sport/football/videos/cmq5v990lle9o",
-      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/2c8c/live/811b9d40-fbe1-11f1-b462-6bbda1ac84cb.jpg",
-      "published": "2026-12-19T20:00:31Z"
     }
   ]
 }
