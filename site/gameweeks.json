@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-22T14:42:38+00:00",
+  "generated_at": "2026-12-23T14:29:49+00:00",
   "season": 2026,
   "open_gameweek": 17,
   "predicted_gameweek": 17,
@@ -1627,7 +1627,7 @@
           "home_absences": "Gomes, Lindel\u00f6f",
           "away_absences": "Ampadu, Okafor, Aaronson",
           "model_version": "20261222T033711Z",
-          "predicted_at": "2026-12-22T14:42:38+00:00"
+          "predicted_at": "2026-12-23T14:29:49+00:00"
         },
         {
           "match_id": "20261226_Everton_Sunderland",
@@ -1663,7 +1663,7 @@
           "home_absences": "Garner",
           "away_absences": "Xhaka",
           "model_version": "20261222T033711Z",
-          "predicted_at": "2026-12-22T14:42:38+00:00"
+          "predicted_at": "2026-12-23T14:29:49+00:00"
         },
         {
           "match_id": "20261226_Fulham_Brighton",
@@ -1699,7 +1699,7 @@
           "home_absences": "King, Charles, Bobb, Robinson",
           "away_absences": "Dunk, Yalcouy\u00e9",
           "model_version": "20261222T033711Z",
-          "predicted_at": "2026-12-22T14:42:38+00:00"
+          "predicted_at": "2026-12-23T14:29:49+00:00"
         },
         {
           "match_id": "20261226_Ipswich_Brentford",
@@ -1735,7 +1735,7 @@
           "home_absences": "Palacios",
           "away_absences": "Kelleher, Schuster",
           "model_version": "20261222T033711Z",
-          "predicted_at": "2026-12-22T14:42:38+00:00"
+          "predicted_at": "2026-12-23T14:29:49+00:00"
         },
         {
           "match_id": "20261226_Tottenham_Bournemouth",
@@ -1768,9 +1768,8 @@
           "goals_p": 0.7629,
           "btts_pick": "BTTS yes",
           "btts_p": 0.5627,
-          "home_absences": "Williams-Barnett",
           "model_version": "20261222T033711Z",
-          "predicted_at": "2026-12-22T14:42:38+00:00"
+          "predicted_at": "2026-12-23T14:29:49+00:00"
         },
         {
           "match_id": "20261226_Hull_Liverpool",
@@ -1803,10 +1802,10 @@
           "goals_p": 0.7693,
           "btts_pick": "BTTS no",
           "btts_p": 0.5,
-          "home_absences": "McBurnie, Giles, Iroegbunam, Stroud",
+          "home_absences": "McBurnie, Coyle, Iroegbunam, Stroud",
           "away_absences": "Araujo, Virgil",
           "model_version": "20261222T033711Z",
-          "predicted_at": "2026-12-22T14:42:38+00:00"
+          "predicted_at": "2026-12-23T14:29:49+00:00"
         },
         {
           "match_id": "20261226_Newcastle_Man City",
@@ -1841,7 +1840,7 @@
           "btts_p": 0.6281,
           "home_absences": "Wissa",
           "model_version": "20261222T033711Z",
-          "predicted_at": "2026-12-22T14:42:38+00:00"
+          "predicted_at": "2026-12-23T14:29:49+00:00"
         },
         {
           "match_id": "20261227_Coventry_Chelsea",
@@ -1877,7 +1876,7 @@
           "home_absences": "Awoniyi",
           "away_absences": "Colwill, Emegha, Hato",
           "model_version": "20261222T033711Z",
-          "predicted_at": "2026-12-22T14:42:38+00:00"
+          "predicted_at": "2026-12-23T14:29:49+00:00"
         },
         {
           "match_id": "20261227_Man United_Nott'm Forest",
@@ -1912,7 +1911,7 @@
           "btts_p": 0.5999,
           "away_absences": "McAtee",
           "model_version": "20261222T033711Z",
-          "predicted_at": "2026-12-22T14:42:38+00:00"
+          "predicted_at": "2026-12-23T14:29:49+00:00"
         },
         {
           "match_id": "20261227_Crystal Palace_Arsenal",
@@ -1948,7 +1947,7 @@
           "home_absences": "Mitchell, Timber",
           "away_absences": "Saka",
           "model_version": "20261222T033711Z",
-          "predicted_at": "2026-12-22T14:42:38+00:00"
+          "predicted_at": "2026-12-23T14:29:49+00:00"
         }
       ]
     },
@@ -2421,9 +2420,16 @@
       "matches": [
         {
           "match_id": null,
-          "kickoff": "2027-02-06T15:00:00",
-          "home": "Arsenal",
-          "away": "Liverpool",
+          "kickoff": "2027-02-05T20:00:00",
+          "home": "Leeds",
+          "away": "Bournemouth",
+          "gameweek": 24
+        },
+        {
+          "match_id": null,
+          "kickoff": "2027-02-06T12:30:00",
+          "home": "Ipswich",
+          "away": "Tottenham",
           "gameweek": 24
         },
         {
@@ -2443,41 +2449,6 @@
         {
           "match_id": null,
           "kickoff": "2027-02-06T15:00:00",
-          "home": "Everton",
-          "away": "Newcastle",
-          "gameweek": 24
-        },
-        {
-          "match_id": null,
-          "kickoff": "2027-02-06T15:00:00",
-          "home": "Fulham",
-          "away": "Man City",
-          "gameweek": 24
-        },
-        {
-          "match_id": null,
-          "kickoff": "2027-02-06T15:00:00",
-          "home": "Ipswich",
-          "away": "Tottenham",
-          "gameweek": 24
-        },
-        {
-          "match_id": null,
-          "kickoff": "2027-02-06T15:00:00",
-          "home": "Leeds",
-          "away": "Bournemouth",
-          "gameweek": 24
-        },
-        {
-          "match_id": null,
-          "kickoff": "2027-02-06T15:00:00",
-          "home": "Man United",
-          "away": "Chelsea",
-          "gameweek": 24
-        },
-        {
-          "match_id": null,
-          "kickoff": "2027-02-06T15:00:00",
           "home": "Nott'm Forest",
           "away": "Brentford",
           "gameweek": 24
@@ -2487,6 +2458,34 @@
           "kickoff": "2027-02-06T15:00:00",
           "home": "Sunderland",
           "away": "Aston Villa",
+          "gameweek": 24
+        },
+        {
+          "match_id": null,
+          "kickoff": "2027-02-06T17:30:00",
+          "home": "Man United",
+          "away": "Chelsea",
+          "gameweek": 24
+        },
+        {
+          "match_id": null,
+          "kickoff": "2027-02-07T14:00:00",
+          "home": "Everton",
+          "away": "Newcastle",
+          "gameweek": 24
+        },
+        {
+          "match_id": null,
+          "kickoff": "2027-02-07T14:00:00",
+          "home": "Fulham",
+          "away": "Man City",
+          "gameweek": 24
+        },
+        {
+          "match_id": null,
+          "kickoff": "2027-02-07T16:30:00",
+          "home": "Arsenal",
+          "away": "Liverpool",
           "gameweek": 24
         }
       ]
@@ -2498,72 +2497,72 @@
       "matches": [
         {
           "match_id": null,
-          "kickoff": "2027-02-10T20:00:00",
+          "kickoff": "2027-02-09T19:30:00",
           "home": "Aston Villa",
           "away": "Bournemouth",
           "gameweek": 25
         },
         {
           "match_id": null,
-          "kickoff": "2027-02-10T20:00:00",
-          "home": "Coventry",
-          "away": "Liverpool",
-          "gameweek": 25
-        },
-        {
-          "match_id": null,
-          "kickoff": "2027-02-10T20:00:00",
+          "kickoff": "2027-02-09T19:30:00",
           "home": "Crystal Palace",
           "away": "Brentford",
           "gameweek": 25
         },
         {
           "match_id": null,
-          "kickoff": "2027-02-10T20:00:00",
-          "home": "Everton",
-          "away": "Leeds",
-          "gameweek": 25
-        },
-        {
-          "match_id": null,
-          "kickoff": "2027-02-10T20:00:00",
-          "home": "Fulham",
-          "away": "Nott'm Forest",
-          "gameweek": 25
-        },
-        {
-          "match_id": null,
-          "kickoff": "2027-02-10T20:00:00",
+          "kickoff": "2027-02-09T19:30:00",
           "home": "Hull",
           "away": "Sunderland",
           "gameweek": 25
         },
         {
           "match_id": null,
-          "kickoff": "2027-02-10T20:00:00",
-          "home": "Ipswich",
-          "away": "Arsenal",
-          "gameweek": 25
-        },
-        {
-          "match_id": null,
-          "kickoff": "2027-02-10T20:00:00",
+          "kickoff": "2027-02-09T20:15:00",
           "home": "Man United",
           "away": "Brighton",
           "gameweek": 25
         },
         {
           "match_id": null,
-          "kickoff": "2027-02-10T20:00:00",
+          "kickoff": "2027-02-10T19:30:00",
+          "home": "Coventry",
+          "away": "Liverpool",
+          "gameweek": 25
+        },
+        {
+          "match_id": null,
+          "kickoff": "2027-02-10T19:30:00",
+          "home": "Everton",
+          "away": "Leeds",
+          "gameweek": 25
+        },
+        {
+          "match_id": null,
+          "kickoff": "2027-02-10T19:30:00",
+          "home": "Fulham",
+          "away": "Nott'm Forest",
+          "gameweek": 25
+        },
+        {
+          "match_id": null,
+          "kickoff": "2027-02-10T19:30:00",
           "home": "Newcastle",
           "away": "Chelsea",
           "gameweek": 25
         },
         {
           "match_id": null,
-          "kickoff": "2027-02-10T20:00:00",
+          "kickoff": "2027-02-10T20:15:00",
           "home": "Tottenham",
           "away": "Man City",
+          "gameweek": 25
+        },
+        {
+          "match_id": null,
+          "kickoff": "2027-02-11T20:00:00",
+          "home": "Ipswich",
+          "away": "Arsenal",
           "gameweek": 25
         }
       ]
@@ -2575,7 +2574,7 @@
       "matches": [
         {
           "match_id": null,
-          "kickoff": "2027-02-20T15:00:00",
+          "kickoff": "2027-02-20T12:30:00",
           "home": "Arsenal",
           "away": "Fulham",
           "gameweek": 26
@@ -2597,13 +2596,6 @@
         {
           "match_id": null,
           "kickoff": "2027-02-20T15:00:00",
-          "home": "Brighton",
-          "away": "Tottenham",
-          "gameweek": 26
-        },
-        {
-          "match_id": null,
-          "kickoff": "2027-02-20T15:00:00",
           "home": "Chelsea",
           "away": "Ipswich",
           "gameweek": 26
@@ -2618,29 +2610,36 @@
         {
           "match_id": null,
           "kickoff": "2027-02-20T15:00:00",
-          "home": "Liverpool",
-          "away": "Hull",
+          "home": "Sunderland",
+          "away": "Everton",
           "gameweek": 26
         },
         {
           "match_id": null,
-          "kickoff": "2027-02-20T15:00:00",
+          "kickoff": "2027-02-20T17:30:00",
           "home": "Man City",
           "away": "Newcastle",
           "gameweek": 26
         },
         {
           "match_id": null,
-          "kickoff": "2027-02-20T15:00:00",
+          "kickoff": "2027-02-21T14:00:00",
+          "home": "Liverpool",
+          "away": "Hull",
+          "gameweek": 26
+        },
+        {
+          "match_id": null,
+          "kickoff": "2027-02-21T16:30:00",
           "home": "Nott'm Forest",
           "away": "Man United",
           "gameweek": 26
         },
         {
           "match_id": null,
-          "kickoff": "2027-02-20T15:00:00",
-          "home": "Sunderland",
-          "away": "Everton",
+          "kickoff": "2027-02-22T20:00:00",
+          "home": "Brighton",
+          "away": "Tottenham",
           "gameweek": 26
         }
       ]
@@ -2652,9 +2651,16 @@
       "matches": [
         {
           "match_id": null,
-          "kickoff": "2027-02-27T15:00:00",
-          "home": "Aston Villa",
-          "away": "Chelsea",
+          "kickoff": "2027-02-26T20:00:00",
+          "home": "Fulham",
+          "away": "Leeds",
+          "gameweek": 27
+        },
+        {
+          "match_id": null,
+          "kickoff": "2027-02-27T12:30:00",
+          "home": "Hull",
+          "away": "Man City",
           "gameweek": 27
         },
         {
@@ -2681,29 +2687,8 @@
         {
           "match_id": null,
           "kickoff": "2027-02-27T15:00:00",
-          "home": "Fulham",
-          "away": "Leeds",
-          "gameweek": 27
-        },
-        {
-          "match_id": null,
-          "kickoff": "2027-02-27T15:00:00",
-          "home": "Hull",
-          "away": "Man City",
-          "gameweek": 27
-        },
-        {
-          "match_id": null,
-          "kickoff": "2027-02-27T15:00:00",
           "home": "Ipswich",
           "away": "Brighton",
-          "gameweek": 27
-        },
-        {
-          "match_id": null,
-          "kickoff": "2027-02-27T15:00:00",
-          "home": "Man United",
-          "away": "Arsenal",
           "gameweek": 27
         },
         {
@@ -2715,9 +2700,23 @@
         },
         {
           "match_id": null,
-          "kickoff": "2027-02-27T15:00:00",
+          "kickoff": "2027-02-27T17:30:00",
           "home": "Tottenham",
           "away": "Liverpool",
+          "gameweek": 27
+        },
+        {
+          "match_id": null,
+          "kickoff": "2027-02-28T14:00:00",
+          "home": "Aston Villa",
+          "away": "Chelsea",
+          "gameweek": 27
+        },
+        {
+          "match_id": null,
+          "kickoff": "2027-02-28T16:30:00",
+          "home": "Man United",
+          "away": "Arsenal",
           "gameweek": 27
         }
       ]
