@@ -1,13 +1,20 @@
 {
-  "fetched_at": "2026-12-28T02:30:17Z",
+  "fetched_at": "2026-12-28T17:22:22Z",
   "source": "bbc_sport_rss",
   "items": [
     {
-      "title": "Who has made Troy's Premier League team of the week?",
-      "summary": "After every round of Premier League matches this season, Troy Deeney gives us his team of the week. Do you agree with his choices?",
-      "link": "https://www.bbc.co.uk/sport/football/articles/c9kggrzydz8ko",
-      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/a07c/live/8c3ba020-024a-11f2-83aa-1be806eb3ef7.png",
-      "published": "2026-12-27T23:56:04Z"
+      "title": "McNulty's Premier League half-term report: How have teams fared so far?",
+      "summary": "BBC Sport chief football writer Phil McNulty gives his verdict on every Premier League team so far this season.",
+      "link": "https://www.bbc.co.uk/sport/football/articles/c64gg9rz24pxo",
+      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/a812/live/9e10a450-021b-11f2-bd56-651598cca0c5.jpg",
+      "published": "2026-12-28T12:02:20Z"
+    },
+    {
+      "title": "Sutton's predictions v superstar DJ Paul Oakenfold",
+      "summary": "BBC Sport football expert Chris Sutton takes on superstar DJ Paul Oakenfold, plus the BBC readers and AI, with his predictions for the midweek Premier League fixtures.",
+      "link": "https://www.bbc.co.uk/sport/football/articles/c6700jl72718o",
+      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/9367/live/5dfd51a0-02b7-11f2-b462-6bbda1ac84cb.png",
+      "published": "2026-12-28T16:21:26Z"
     },
     {
       "title": "Two wins and no clean sheets in nine - Arsenal keep giving other clubs hope",
@@ -15,6 +22,13 @@
       "link": "https://www.bbc.co.uk/sport/football/articles/ck86634eg437o",
       "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/4277/live/d4e7c060-024a-11f2-857b-116d6e26972c.jpg",
       "published": "2026-12-27T23:21:56Z"
+    },
+    {
+      "title": "Who has made Troy's Premier League team of the week?",
+      "summary": "After every round of Premier League matches this season, Troy Deeney gives us his team of the week. Do you agree with his choices?",
+      "link": "https://www.bbc.co.uk/sport/football/articles/c9kggrzydz8ko",
+      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/a07c/live/8c3ba020-024a-11f2-83aa-1be806eb3ef7.png",
+      "published": "2026-12-27T23:56:04Z"
     },
     {
       "title": "Rashford ends two-year wait for Man Utd goal - but no corner turned yet",
@@ -43,20 +57,6 @@
       "link": "https://www.bbc.co.uk/sport/football/articles/cwx225xx1xljo",
       "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/d904/live/261fa960-0238-11f2-83aa-1be806eb3ef7.jpg",
       "published": "2026-12-27T21:30:29Z"
-    },
-    {
-      "title": "A rare win - but who rated highest for Man Utd against Nottm Forest?",
-      "summary": "Youri Tielemans and Marcus Rashford scored in Manchester United's win against Nottingham Forest - here's how the players rated at Old Trafford.",
-      "link": "https://www.bbc.co.uk/sport/football/articles/cwyvv44ddpyqo",
-      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/d183/live/4975cf50-0230-11f2-857b-116d6e26972c.jpg",
-      "published": "2026-12-27T21:30:23Z"
-    },
-    {
-      "title": "'Lethal' Joao Pedro returns in style - did Rogers predict it with FPL reveal?",
-      "summary": "Joao Pedro marked his Chelsea return after two months out with a goal - did Morgan Rogers give him a Fantasy Premier League boost beforehand?",
-      "link": "https://www.bbc.co.uk/sport/football/articles/cwm221j3nvvjo",
-      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/7775/live/92a883b0-023b-11f2-b462-6bbda1ac84cb.jpg",
-      "published": "2026-12-27T21:32:06Z"
     }
   ]
 }
