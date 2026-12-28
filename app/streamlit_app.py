@@ -21,8 +21,11 @@ if str(_SRC) not in sys.path:
 
 from plpred.bets import (  # noqa: E402
     Bet,
+    RiskBet,
     SmartBet,
-    select_bets,
+    frozen_risk,
+    risk_empty_reason,
+    select_best,
     select_btts_pick,
     select_goals_pick,
     select_smart,
@@ -448,22 +451,27 @@ def prob_strip_html(row: pd.Series, prefix: str = "p_") -> str:
     return f'<div class="prob-strip">{"".join(segs)}</div>'
 
 
-def bet_chip_html(kind: str, bet: Bet | None) -> str:
+def bet_chip_html(kind: str, bet: Bet | RiskBet | None, *, row: pd.Series | None = None) -> str:
     if bet is None:
         if kind == "risk":
+            reason = risk_empty_reason(row) if row is not None else "No upset in range"
             return (
                 '<div class="bet-chip risk">'
                 '<p class="bet-kicker">Risk bet</p>'
-                '<p class="bet-empty">No second market at 50%+</p>'
+                f'<p class="bet-empty">{html.escape(reason)}</p>'
                 "</div>"
             )
         return ""
     kicker = "Best bet" if kind == "best" else "Risk bet"
+    if isinstance(bet, RiskBet):
+        prob_line = f"{bet.probability:.0%} · ~{bet.fair_return:.1f}x return"
+    else:
+        prob_line = f"{bet.probability:.0%}"
     return (
         f'<div class="bet-chip {kind}">'
         f'<p class="bet-kicker">{kicker}</p>'
         f'<p class="bet-label">{html.escape(bet.label)}</p>'
-        f'<p class="bet-prob">{bet.probability:.0%}</p>'
+        f'<p class="bet-prob">{html.escape(prob_line)}</p>'
         "</div>"
     )
 
@@ -512,8 +520,7 @@ def _frozen_or_select_btts(row: pd.Series) -> Bet | None:
 def _frozen_or_select_best(row: pd.Series) -> Bet | None:
     if pd.notna(row.get("best_label")) and pd.notna(row.get("best_p")):
         return Bet(str(row["best_label"]), float(row["best_p"]), "best")
-    best, _ = select_bets(row)
-    return best
+    return select_best(row)
 
 
 def _verdict_caption(flag) -> str | None:
@@ -561,9 +568,8 @@ def match_card(row: pd.Series, favourite: str, *, graded: bool = False) -> None:
     pick = {"H": row["home"], "D": "Draw", "A": row["away"]}[row["pick"]] if has_pick else "—"
     star = " ★" if favourite in (row["home"], row["away"]) else ""
     kickoff = _fmt_kickoff(row["kickoff"])
-    best, risk = select_bets(row) if has_pick and pd.notna(row.get("p_h")) else (None, None)
-    if has_pick and pd.notna(row.get("best_label")):
-        best = _frozen_or_select_best(row)
+    best = _frozen_or_select_best(row) if has_pick and pd.notna(row.get("p_h")) else None
+    risk = frozen_risk(row) if has_pick and pd.notna(row.get("risk_model")) else None
     smart = select_smart(row) if has_pick and pd.notna(row.get("p_h")) else None
     goals = _frozen_or_select_goals(row) if has_pick else None
     btts = _frozen_or_select_btts(row) if has_pick else None
@@ -643,7 +649,7 @@ def match_card(row: pd.Series, favourite: str, *, graded: bool = False) -> None:
                 if not graded:
                     chips = (
                         f'{bet_chip_html("best", best)}'
-                        f'{bet_chip_html("risk", risk)}'
+                        f'{bet_chip_html("risk", risk, row=row)}'
                         f"{smart_chip_html(smart, row)}"
                     )
                     st.markdown(f'<div class="bet-stack">{chips}</div>', unsafe_allow_html=True)
@@ -655,6 +661,13 @@ def match_card(row: pd.Series, favourite: str, *, graded: bool = False) -> None:
                         bcap = _verdict_caption(row.get("best_correct"))
                         if bcap:
                             st.caption(bcap)
+                    if risk is not None or pd.notna(row.get("risk_label")):
+                        rl = risk.label if risk is not None else str(row.get("risk_label"))
+                        rp = risk.probability if risk is not None else row.get("risk_p")
+                        st.caption(f"Risk: {rl} ({float(rp):.0%})" if pd.notna(rp) else f"Risk: {rl}")
+                        rcap = _verdict_caption(row.get("risk_correct"))
+                        if rcap:
+                            st.caption(f"Risk {rcap}")
                     if smart is not None or pd.notna(row.get("smart_label")):
                         sl = smart.label if smart is not None else str(row.get("smart_label"))
                         st.caption(f"Smart: {sl}")
@@ -949,9 +962,10 @@ def page_track_record(log: pd.DataFrame) -> None:
 
     market = st.radio(
         "Market",
-        ["1X2", "Best bet", "BTTS", "Goals", "Smart bet"],
+        ["1X2", "Best bet", "Risk bet", "BTTS", "Goals", "Smart bet"],
         horizontal=True,
         help="1X2 RPS is the serious metric (draw probability is graded even when Pick is H or A). "
+             "Risk is a 20–45% draw or underdog pick locked at predict time. "
              "Smart only counts fixtures locked with book odds and ≥3pp model edge. "
              "Expand a gameweek for the match table.",
     )
@@ -1000,12 +1014,18 @@ def page_track_record(log: pd.DataFrame) -> None:
 
     pick_col, p_col, correct_col = {
         "Best bet": ("best_label", "best_p", "best_correct"),
+        "Risk bet": ("risk_label", "risk_p", "risk_correct"),
         "BTTS": ("btts_pick", "btts_p", "btts_correct"),
         "Goals": ("goals_pick", "goals_p", "goals_correct"),
         "Smart bet": ("smart_label", "smart_model_p", "smart_correct"),
     }[market]
     if correct_col not in done.columns or done[correct_col].notna().sum() == 0:
-        if market == "Smart bet":
+        if market == "Risk bet":
+            st.info(
+                "No graded Risk bets yet. Risk locks at predict time when a draw or underdog "
+                "is priced at 20–45% (and at least matches the book when odds exist)."
+            )
+        elif market == "Smart bet":
             st.info(
                 "No graded Smart bets yet. Smart locks only when book odds exist and "
                 "model edge is ≥3pp at predict time; fixtures without Smart are skipped."
@@ -1023,6 +1043,8 @@ def page_track_record(log: pd.DataFrame) -> None:
     if p_col in sub.columns and sub[p_col].notna().any():
         c3.metric("Mean quoted p", f"{sub[p_col].astype(float).mean():.0%}")
     cols = ["kickoff", "home", "away", "score", pick_col, p_col, correct_col]
+    if market == "Risk bet" and "risk_return" in sub.columns:
+        cols.insert(-1, "risk_return")
     if market == "Smart bet" and "smart_edge" in sub.columns:
         cols.insert(-1, "smart_edge")
     cols = [c for c in cols if c in sub.columns]

@@ -6,13 +6,15 @@ import pytest
 from plpred.bets import (
     candidate_bets,
     freeze_market_picks,
-    select_bets,
+    select_best,
     select_btts_pick,
     select_goals_pick,
+    select_risk,
     select_smart,
     settle_best_label,
     settle_btts_label,
     settle_goals_label,
+    settle_risk_side,
     settle_smart_side,
     smart_empty_reason,
 )
@@ -48,34 +50,47 @@ def test_candidates_exclude_either_team_wins():
 
 
 def test_best_is_highest_probability():
-    best, risk = select_bets(CHELSEA_LIVERPOOL)
+    best = select_best(CHELSEA_LIVERPOOL)
     assert best is not None
     assert best.label == "Liverpool or draw"
     assert best.probability == pytest.approx(0.7167)
+
+
+def test_risk_draw_when_in_band():
+    row = {
+        "home": "Everton",
+        "away": "Man City",
+        "p_h": 0.25,
+        "p_d": 0.37,
+        "p_a": 0.38,
+        "book_p_h": 0.20,
+        "book_p_d": 0.28,
+        "book_p_a": 0.52,
+    }
+    risk = select_risk(row)
     assert risk is not None
-    assert risk.family != best.family
-    assert risk.probability >= 0.5
-    # Next-best different family among >= 0.5 is BTTS 0.6615
-    assert risk.label == "Both teams score"
+    assert risk.side == "D"
+    assert risk.label == "Draw"
+    assert 0.20 <= risk.probability <= 0.45
 
 
-def test_risk_none_when_no_other_family_clears_half():
-    # Sparse row: only 1X2-style markets, so complementary O/U and BTTS cannot invent a Risk.
+def test_risk_none_when_no_upset_in_band():
     row = {
         "home": "Arsenal",
         "away": "Weakside",
         "p_h": 0.82,
         "p_d": 0.12,
         "p_a": 0.06,
-        "p_home_or_draw": 0.94,
-        "p_away_or_draw": 0.18,
-        "top_score": "2-0",
-        "top_score_p": 0.15,
+        "book_p_h": 0.80,
+        "book_p_d": 0.14,
+        "book_p_a": 0.06,
     }
-    best, risk = select_bets(row)
-    assert best is not None
-    assert best.family == "home_dc"
-    assert risk is None
+    assert select_risk(row) is None
+
+
+def test_settle_risk_side():
+    assert settle_risk_side("D", "D") is True
+    assert settle_risk_side("A", "H") is False
 
 
 def test_under15_used_when_present():

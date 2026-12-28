@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 
 from plpred.features import build, feature_columns
-from plpred.features import elo, form
+from plpred.features import elo, form, odds, surprise
 
 
 def test_elo_is_leak_free(games):
@@ -39,6 +39,17 @@ def test_fixture_rows_get_features(games):
     df = build(games, fixture)
     row = df[df["is_fixture"]].iloc[0]
     assert np.isnan(row["target"]) and not np.isnan(row["elo_diff"]) and not np.isnan(row["home_points_l5"])
+
+
+def test_surprise_is_leak_free(games):
+    g = odds.add_features(games)
+    base = surprise.compute(g, None)
+    altered = g.copy()
+    i = 40
+    altered.loc[i, ["fthg", "ftag", "ftr"]] = [9.0, 0.0, "H"]
+    after = surprise.compute(altered, None)
+    mid = g.iloc[i]["match_id"]
+    pd.testing.assert_series_equal(base.loc[mid], after.loc[mid])
 
 
 def test_sparse_columns_are_excluded(games):

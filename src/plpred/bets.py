@@ -1,7 +1,7 @@
 """Pick Best, Risk, Smart, Goals, and BTTS bets from a prediction row.
 
 Best = highest probability among candidates.
-Risk = highest remaining candidate with p >= 0.5 from a different market family.
+Risk = draw or underdog win priced at 20-45%, chosen by a learned upset score.
 Smart = 1X2 outcome where model probability most exceeds the bookmaker (value edge).
 Goals = highest-probability Over/Under among 1.5 / 2.5 / 3.5.
 BTTS = Yes if p_btts >= 0.5 else No.
@@ -26,6 +26,18 @@ class SmartBet(NamedTuple):
     book_p: float
     blurb: str
 
+
+class RiskBet(NamedTuple):
+    label: str
+    side: str
+    probability: float
+    fair_return: float      # 1 / probability: break-even payout per unit staked
+    score: float | None     # learned upset score; ranks candidates only
+
+
+# Model probability range for a Risk pick: unlikely, but not a lottery ticket.
+RISK_P_MIN = 0.20
+RISK_P_MAX = 0.45
 
 # Minimum model-minus-book gap (probability points) to show a Smart chip.
 SMART_EDGE_MIN = 0.03
@@ -94,15 +106,55 @@ def candidate_bets(row: Mapping[str, Any]) -> list[Bet]:
     return candidates
 
 
-def select_bets(row: Mapping[str, Any]) -> tuple[Bet | None, Bet | None]:
-    """Return (best, risk). Risk may be None when no other market clears 0.5."""
-    cands = candidate_bets(row)
-    if not cands:
-        return None, None
-    best = max(cands, key=lambda b: b.probability)
-    risk_pool = [b for b in cands if b.family != best.family and b.probability >= 0.5]
-    risk = max(risk_pool, key=lambda b: b.probability) if risk_pool else None
-    return best, risk
+def select_best(row: Mapping[str, Any]) -> Bet | None:
+    return max(candidate_bets(row), key=lambda b: b.probability, default=None)
+
+
+def select_risk(row: Mapping[str, Any], scores: Mapping[str, float] | None = None) -> RiskBet | None:
+    """A draw or underdog win the model prices at 20-45%, or None when nothing qualifies.
+
+    `scores` are the learned upset scores by side (plpred.risk); they decide between the
+    qualifying outcomes. Without them the likelier outcome wins. The model's headline pick is
+    never a Risk pick, and when odds exist the model must rate the outcome at least as highly
+    as the bookmaker does.
+    """
+    p = {side: _f(row, key) for side, key in (("H", "p_h"), ("D", "p_d"), ("A", "p_a"))}
+    if any(v is None for v in p.values()):
+        return None
+    book = {side: _f(row, key) for side, key in (("H", "book_p_h"), ("D", "book_p_d"), ("A", "book_p_a"))}
+    has_book = all(v is not None for v in book.values())
+    expected = book if has_book else p
+    underdog = "A" if expected["H"] >= expected["A"] else "H"
+    headline = max(p, key=lambda s: p[s])
+    pool = [
+        s for s in ("D", underdog)
+        if s != headline and RISK_P_MIN <= p[s] <= RISK_P_MAX and (not has_book or p[s] >= book[s])
+    ]
+    if not pool:
+        return None
+    side = max(pool, key=lambda s: scores.get(s, 0.0) if scores else p[s])
+    label = {"H": f"{row.get('home') or 'Home'} win", "D": "Draw", "A": f"{row.get('away') or 'Away'} win"}[side]
+    return RiskBet(label, side, p[side], 1 / p[side], scores.get(side) if scores else None)
+
+
+def freeze_risk(bet: RiskBet | None, version: str) -> dict[str, Any]:
+    """Log columns for a Risk decision. `risk_model` is set even when nothing qualified, so an
+    empty pick is a recorded decision and is never filled in after the result is known."""
+    return {
+        "risk_label": bet.label if bet else None,
+        "risk_side": bet.side if bet else None,
+        "risk_p": bet.probability if bet else None,
+        "risk_return": bet.fair_return if bet else None,
+        "risk_model": version,
+    }
+
+
+def frozen_risk(row: Mapping[str, Any]) -> RiskBet | None:
+    """Read a Risk pick back from the log. The site has no model, so it never picks its own."""
+    side, p = row.get("risk_side"), _f(row, "risk_p")
+    if side not in ("H", "D", "A") or not p:
+        return None
+    return RiskBet(str(row.get("risk_label")), side, p, _f(row, "risk_return") or 1 / p, None)
 
 
 def select_goals_pick(row: Mapping[str, Any]) -> Bet | None:
@@ -132,6 +184,10 @@ def select_btts_pick(row: Mapping[str, Any]) -> Bet | None:
     return Bet("BTTS no", 1.0 - btts, "btts")
 
 
+def settle_risk_side(side: str, result: str) -> bool | None:
+    return settle_smart_side(side, result)
+
+
 def settle_smart_side(side: str, result: str) -> bool | None:
     """Settle a frozen Smart 1X2 side (H/D/A) against the full-time result."""
     s = str(side).strip().upper()
@@ -147,7 +203,7 @@ def freeze_market_picks(row: Mapping[str, Any]) -> dict[str, Any]:
     Smart is only frozen when book odds exist and model edge clears SMART_EDGE_MIN;
     otherwise smart_* stay null and Track record skips the fixture for Smart.
     """
-    best, _risk = select_bets(row)
+    best = select_best(row)
     goals = select_goals_pick(row)
     btts = select_btts_pick(row)
     smart = select_smart(row)
@@ -235,6 +291,27 @@ def settle_best_label(
     if low in {"either team wins", f"{home} or {away}".lower()}:
         return result in {"H", "A"}
     return None
+
+
+def risk_empty_reason(row: Mapping[str, Any]) -> str:
+    """Copy for an empty Risk chip."""
+    p = {side: _f(row, key) for side, key in (("H", "p_h"), ("D", "p_d"), ("A", "p_a"))}
+    if any(v is None for v in p.values()):
+        return "No forecast yet"
+    books = [_f(row, k) for k in ("book_p_h", "book_p_d", "book_p_a")]
+    has_book = all(b is not None for b in books)
+    expected = dict(zip(("H", "D", "A"), books)) if has_book else p
+    underdog = "A" if expected["H"] >= expected["A"] else "H"
+    headline = max(p, key=lambda s: p[s])
+    band = f"{RISK_P_MIN:.0%}–{RISK_P_MAX:.0%}"
+    for side, name in (("D", "Draw"), (underdog, "underdog")):
+        if side == headline:
+            continue
+        if not (RISK_P_MIN <= p[side] <= RISK_P_MAX):
+            continue
+        if has_book and p[side] < book[side]:
+            return "Model below book on upset lines"
+    return f"No draw/underdog at {band}"
 
 
 def smart_empty_reason(row: Mapping[str, Any], *, min_edge: float = SMART_EDGE_MIN) -> str:

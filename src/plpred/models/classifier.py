@@ -14,6 +14,8 @@ from plpred.evaluate.metrics import log_loss
 from plpred.features import feature_columns
 from plpred.models.base import Model, normalise
 
+MATCH_ODDS = ["book_p_h", "book_p_d", "book_p_a"]
+
 
 def _split_last_season(train: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     last = train["season"].max()
@@ -34,25 +36,50 @@ def _softmax(z: np.ndarray) -> np.ndarray:
 
 
 class LogisticModel(Model):
+    """L2-regularised multinomial logistic regression.
+
+    Odds dominate the fit, so filling missing odds with the training median turns every
+    fixture into an average home favourite (walk-forward RPS 0.222 instead of 0.200). Rows
+    without odds therefore go to a second fit that never saw odds (0.203)."""
+
     name = "logistic"
 
-    def __init__(self, use_odds: bool = True, C: float = 0.01):
+    def __init__(self, use_odds: bool = True, C: float = 0.01, use_surprise: bool | None = None):
         self.use_odds = use_odds
         self.C = C
+        self.use_surprise = use_surprise
         if not use_odds:
             self.name = "logistic_no_odds"
 
-    def fit(self, train: pd.DataFrame) -> "LogisticModel":
-        self.cols_ = feature_columns(train, self.use_odds)
-        self.pipe_ = make_pipeline(
+    def _pipeline(self):
+        return make_pipeline(
             SimpleImputer(strategy="median", keep_empty_features=True),
             StandardScaler(),
             LogisticRegression(C=self.C, max_iter=2000),
-        ).fit(train[self.cols_], train["target"].astype(int))
+        )
+
+    def fit(self, train: pd.DataFrame) -> "LogisticModel":
+        # Models pickled before use_surprise existed do not have the attribute.
+        self.cols_ = feature_columns(train, self.use_odds, getattr(self, "use_surprise", None))
+        self.pipe_ = self._pipeline().fit(train[self.cols_], train["target"].astype(int))
+        return self.fit_fallback(train) if self.use_odds else self
+
+    def fit_fallback(self, train: pd.DataFrame) -> "LogisticModel":
+        self.fallback_cols_ = feature_columns(train, False, getattr(self, "use_surprise", None))
+        self.fallback_ = self._pipeline().fit(train[self.fallback_cols_], train["target"].astype(int))
         return self
 
+    @property
+    def needs_fallback(self) -> bool:
+        return self.use_odds and not hasattr(self, "fallback_")
+
     def predict_proba(self, df: pd.DataFrame) -> np.ndarray:
-        return self.pipe_.predict_proba(df[self.cols_])
+        probs = self.pipe_.predict_proba(df[self.cols_])
+        if self.use_odds and not self.needs_fallback:
+            no_odds = df[MATCH_ODDS].isna().any(axis=1).to_numpy()
+            if no_odds.any():
+                probs[no_odds] = self.fallback_.predict_proba(df.loc[no_odds, self.fallback_cols_])
+        return probs
 
 
 class LGBMModel(Model):
@@ -67,14 +94,15 @@ class LGBMModel(Model):
         subsample=0.8, subsample_freq=1, colsample_bytree=0.4, reg_lambda=20.0, verbose=-1,
     )
 
-    def __init__(self, use_odds: bool = True, seed: int = 0):
+    def __init__(self, use_odds: bool = True, seed: int = 0, use_surprise: bool | None = None):
         self.use_odds = use_odds
         self.seed = seed
+        self.use_surprise = use_surprise
         if not use_odds:
             self.name = "lightgbm_no_odds"
 
     def fit(self, train: pd.DataFrame) -> "LGBMModel":
-        self.cols_ = feature_columns(train, self.use_odds)
+        self.cols_ = feature_columns(train, self.use_odds, getattr(self, "use_surprise", None))
         fit_part, val = _split_last_season(train)
         probe = LGBMClassifier(n_estimators=2000, random_state=self.seed, **self.PARAMS)
         probe.fit(

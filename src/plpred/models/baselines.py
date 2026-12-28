@@ -44,7 +44,7 @@ class Bookmaker(Model):
         return self
 
     def predict_proba(self, df: pd.DataFrame) -> np.ndarray:
-        p = df[["book_p_h", "book_p_d", "book_p_a"]].to_numpy(dtype=float)
+        p = df[["book_p_h", "book_p_d", "book_p_a"]].to_numpy(dtype=float, copy=True)
         missing = np.isnan(p).any(axis=1)
         if missing.any():
             p[missing] = self.fallback_.predict_proba(df[missing])

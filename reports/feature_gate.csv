@@ -1,0 +1,4 @@
+model,n,current_rps,with_surprise_rps,delta_rps,delta_low,delta_high
+logistic,2830,0.19989,0.20006,0.00017,0.00004,0.00031
+lightgbm,2830,0.20101,0.20106,0.00005,-0.00020,0.00031
+ensemble,2830,0.19968,0.19987,0.00019,0.00006,0.00031

@@ -2,6 +2,7 @@ import pandas as pd
 import pytest
 
 from plpred.pipeline import (
+    BOOK_COLS,
     backfill_market_picks,
     canonicalize_prediction_log,
     merge_predictions,
@@ -101,6 +102,30 @@ def test_backfill_market_picks_preserves_frozen():
     out = backfill_market_picks(logged)
     assert out.loc[0, "best_label"] == "Under 2.5 goals"
     assert out.loc[0, "btts_pick"] == "BTTS no"
+
+
+def test_merge_predictions_keeps_book_odds_when_fresh_lacks_them():
+    now = pd.Timestamp("2026-12-28 12:00")
+    existing = pd.DataFrame([{
+        "match_id": "upcoming",
+        "kickoff": pd.Timestamp("2026-12-30 15:00"),
+        "p_h": 0.4,
+        "book_p_h": 0.45,
+        "book_p_d": 0.28,
+        "book_p_a": 0.27,
+    }])
+    fresh = pd.DataFrame([{
+        "match_id": "upcoming",
+        "kickoff": pd.Timestamp("2026-12-30 15:00"),
+        "p_h": 0.55,
+        "book_p_h": float("nan"),
+        "book_p_d": float("nan"),
+        "book_p_a": float("nan"),
+    }])
+    out = merge_predictions(existing, fresh, now).iloc[0]
+    for col in BOOK_COLS:
+        assert out[col] == existing.iloc[0][col]
+    assert out["p_h"] == 0.55
 
 
 def test_canonicalize_prediction_log_drops_afc_duplicates():

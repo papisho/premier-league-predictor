@@ -47,6 +47,7 @@ def build_model_context(log: pd.DataFrame, *, max_upcoming: int = 12, max_graded
         ("BTTS", "btts_pick", "btts_correct"),
         ("Goals", "goals_pick", "goals_correct"),
         ("Smart", "smart_label", "smart_correct"),
+        ("Risk", "risk_label", "risk_correct"),
     ):
         if correct_col not in done.columns:
             continue
@@ -63,6 +64,7 @@ def build_model_context(log: pd.DataFrame, *, max_upcoming: int = 12, max_graded
             "kickoff", "gameweek", "home", "away", "pick", "result", "correct",
             "best_label", "best_correct", "goals_pick", "goals_correct",
             "btts_pick", "btts_correct", "smart_label", "smart_side", "smart_correct",
+            "risk_label", "risk_side", "risk_correct",
         ) if c in done.columns]
         tail = done.sort_values("kickoff").tail(max_graded)
         for _, row in tail.iterrows():
@@ -74,7 +76,7 @@ def build_model_context(log: pd.DataFrame, *, max_upcoming: int = 12, max_graded
                 bits.append("1X2=" + ("hit" if int(row["correct"]) == 1 else "miss"))
             for label, flag in (
                 ("best", "best_correct"), ("goals", "goals_correct"),
-                ("btts", "btts_correct"), ("smart", "smart_correct"),
+                ("btts", "btts_correct"), ("smart", "smart_correct"), ("risk", "risk_correct"),
             ):
                 if flag in cols and pd.notna(row.get(flag)):
                     bits.append(f"{label}=" + ("hit" if int(row[flag]) == 1 else "miss"))
@@ -86,6 +88,7 @@ def build_model_context(log: pd.DataFrame, *, max_upcoming: int = 12, max_graded
             "kickoff", "gameweek", "home", "away", "pick", "p_h", "p_d", "p_a",
             "best_label", "best_p", "goals_pick", "goals_p", "btts_pick", "btts_p",
             "smart_label", "smart_side", "smart_edge",
+            "risk_label", "risk_side", "risk_p", "risk_return",
         ) if c in upcoming.columns]
         head = upcoming.sort_values("kickoff").head(max_upcoming)
         for _, row in head.iterrows():
@@ -103,6 +106,8 @@ def build_model_context(log: pd.DataFrame, *, max_upcoming: int = 12, max_graded
                 edge = row.get("smart_edge")
                 edge_s = f" edge={float(edge):.0%}" if pd.notna(edge) else ""
                 bits.append(f"smart={row.get('smart_label')}{edge_s}")
+            if pd.notna(row.get("risk_label")):
+                bits.append(f"risk={row.get('risk_label')}")
             lines.append("- " + "; ".join(bits))
 
     return "\n".join(lines)

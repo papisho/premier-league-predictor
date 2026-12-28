@@ -21,3 +21,10 @@ After about 4–8 weeks of daily snapshots (roughly one month of matchweeks):
 5. Keep them only if RPS improves.
 
 Until then, keep collecting snapshots and showing absences on the Streamlit site.
+
+## Status (Dec 2026)
+
+Only **11** daily FPL snapshots exist locally so far. Against the full training table
+(2003+ completed matches), pre-kickoff injury history covers far below the 50% feature gate,
+so **no `home/away_absent_share_points` columns were added** in this release. Revisit once
+several weeks of snapshots have accumulated and walk-forward RPS justifies turning the gate on.

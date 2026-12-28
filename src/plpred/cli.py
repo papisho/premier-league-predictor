@@ -15,6 +15,8 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("ingest", help="download all sources into DuckDB")
     sub.add_parser("features", help="rebuild the feature table")
     sub.add_parser("backtest", help="walk-forward backtest of every model; writes reports/")
+    sub.add_parser("miss-report", help="what the misses have in common; writes reports/miss_patterns.csv")
+    sub.add_parser("feature-gate", help="walk-forward test of the surprise features; writes reports/feature_gate.csv")
     sub.add_parser("retrain", help="train a candidate and promote it if it passes the gate")
     sub.add_parser("train-candidate", help="train improved ensemble to candidate.joblib without replacing live")
     sub.add_parser("promote-candidate", help="promote candidate.joblib to live (after weekend grading)")
@@ -36,6 +38,10 @@ def main(argv: list[str] | None = None) -> None:
         print(features.run().shape)
     elif args.command == "backtest":
         print(pipeline.run_backtest().round(4).to_string(index=False))
+    elif args.command == "miss-report":
+        print(pipeline.write_miss_report().round(3).to_string(index=False))
+    elif args.command == "feature-gate":
+        print(pipeline.feature_gate().round(5).to_string(index=False))
     elif args.command == "retrain":
         print(json.dumps(pipeline.retrain(), indent=2))
     elif args.command == "train-candidate":

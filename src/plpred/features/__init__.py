@@ -4,13 +4,13 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from plpred import db
-from plpred.features import elo, form, odds
+from plpred import db, history
+from plpred.features import elo, form, odds, surprise
 
 OUTCOMES = ["H", "D", "A"]
 
 
-def build(matches: pd.DataFrame, fixtures: pd.DataFrame) -> pd.DataFrame:
+def build(matches: pd.DataFrame, fixtures: pd.DataFrame, past_forecasts: pd.DataFrame | None = None) -> pd.DataFrame:
     fixtures = fixtures[~fixtures["match_id"].isin(matches["match_id"])] if not fixtures.empty else fixtures
     games = pd.concat(
         [matches.assign(is_fixture=False), fixtures.assign(is_fixture=True)], ignore_index=True
@@ -32,6 +32,7 @@ def build(matches: pd.DataFrame, fixtures: pd.DataFrame) -> pd.DataFrame:
     games["away_promoted"] = [promoted(t, s) for t, s in zip(games["away"], games["season"])]
 
     games = odds.add_lagged_movement(odds.add_features(games))
+    games = games.join(surprise.compute(games, past_forecasts), on="match_id")
     games["target"] = games["ftr"].map({k: i for i, k in enumerate(OUTCOMES)})
     return games
 
@@ -48,6 +49,10 @@ def form_columns(df: pd.DataFrame) -> list[str]:
     return [c for c in df.columns if c.startswith(prefixes)]
 
 
+# Whether the match model uses the surprise features. Decided by `plpred feature-gate`
+# (reports/feature_gate.csv); the Risk model uses them either way.
+USE_SURPRISE = False
+
 MIN_COVERAGE = 0.5
 # Historical xG is ingested (2017+) and stored on matches, but walk-forward tests
 # showed rolling xG form did not beat the previous feature set on 2019+ RPS.
@@ -57,7 +62,7 @@ XG_MIN_COVERAGE = 0.5
 XG_MIN_COUNT = 2000
 
 
-def feature_columns(train: pd.DataFrame, use_odds: bool = True) -> list[str]:
+def feature_columns(train: pd.DataFrame, use_odds: bool = True, use_surprise: bool | None = None) -> list[str]:
     """Columns a model may use, given its training rows.
 
     Sparse features are dropped until they have enough non-null training values that
@@ -68,6 +73,8 @@ def feature_columns(train: pd.DataFrame, use_odds: bool = True) -> list[str]:
         cols.append(f"{side}_gd_l5")
     if use_odds:
         cols += ODDS_FEATURES
+    if USE_SURPRISE if use_surprise is None else use_surprise:
+        cols += surprise.BOOK_SURPRISE + surprise.MODEL_SURPRISE
     cols = list(dict.fromkeys(c for c in cols if c in train.columns))
     coverage = train[cols].notna().mean()
     counts = train[cols].notna().sum()
@@ -89,6 +96,6 @@ def add_derived(df: pd.DataFrame) -> pd.DataFrame:
 def run() -> pd.DataFrame:
     matches = db.read_table("matches")
     fixtures = db.read_table("fixtures") if db.table_exists("fixtures") else matches.head(0)
-    df = add_derived(build(matches, fixtures))
+    df = add_derived(build(matches, fixtures, history.load()))
     db.write_table("features", df)
     return df

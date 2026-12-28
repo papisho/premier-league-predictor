@@ -9,19 +9,23 @@ import joblib
 import numpy as np
 import pandas as pd
 
-from plpred import db, features, gameweek as gwmod, ingest, progress
+from plpred import db, features, gameweek as gwmod, history, ingest, progress
 from plpred.availability import key_absences
 from plpred.config import MODELS_DIR, PREDICTION_LOG, ROOT, SITE_DIR, current_season_start, ensure_dirs
-from plpred.evaluate import backtest, markets_backtest
+from plpred.evaluate import backtest, diagnostics, markets_backtest
 from plpred.evaluate.metrics import rps, score_all
 from plpred.features import OUTCOMES
 from plpred.bets import (
     freeze_market_picks,
+    freeze_risk,
     settle_best_label,
     settle_btts_label,
     settle_goals_label,
+    settle_risk_side,
     settle_smart_side,
 )
+from plpred import risk as risk_mod
+from plpred.risk_store import RISK_FILE, current_version as risk_version, load as load_risk, save as save_risk
 from plpred.markets import align_grid, summarise
 from plpred.teams import canonical
 from plpred.models import ENSEMBLE_CANDIDATES, ENSEMBLE_COMPONENTS, FACTORIES, Ensemble
@@ -52,10 +56,13 @@ LOG_COLUMNS = [
     "p_over15", "p_under15", "p_over25", "p_under25", "p_over35", "p_under35", "p_btts",
     "best_label", "best_p", "goals_pick", "goals_p", "btts_pick", "btts_p",
     "smart_label", "smart_side", "smart_edge", "smart_model_p", "smart_book_p",
+    "risk_label", "risk_side", "risk_p", "risk_return", "risk_model",
     "home_absences", "away_absences",
     "result", "fthg", "ftag", "graded_at", "rps", "correct", "book_rps", "book_correct",
-    "best_correct", "goals_correct", "btts_correct", "smart_correct",
+    "best_correct", "goals_correct", "btts_correct", "smart_correct", "risk_correct",
 ]
+
+BOOK_COLS = ["book_p_h", "book_p_d", "book_p_a"]
 
 
 def _now_utc() -> str:
@@ -116,6 +123,29 @@ def _write_improvement_comparison(summary: pd.DataFrame) -> None:
     )
 
 
+def write_miss_report(df: pd.DataFrame | None = None) -> pd.DataFrame:
+    """What the misses have in common, for the backtest and for the frozen live log."""
+    df = db.read_table("features") if df is None else df
+    past = history.load()
+    past = past[past["season"] >= REPORT_FROM]
+    report = pd.concat([
+        diagnostics.miss_patterns(past[past["source"] == "backtest"], df, f"walk-forward {REPORT_FROM}+"),
+        diagnostics.miss_patterns(past[past["source"] == "live"], df, "live log"),
+    ], ignore_index=True)
+    REPORTS_DIR.mkdir(exist_ok=True)
+    report.to_csv(REPORTS_DIR / "miss_patterns.csv", index=False, float_format="%.4f")
+    return report
+
+
+def feature_gate() -> pd.DataFrame:
+    """Do the surprise features improve the match model? Informs features.USE_SURPRISE."""
+    report = diagnostics.surprise_gate(
+        db.read_table("features"), BACKTEST_FROM, REPORT_FROM, current_season_start())
+    REPORTS_DIR.mkdir(exist_ok=True)
+    report.to_csv(REPORTS_DIR / "feature_gate.csv", index=False, float_format="%.5f")
+    return report
+
+
 def run_backtest() -> pd.DataFrame:
     df = db.read_table("features")
     seasons = list(range(BACKTEST_FROM, current_season_start() + 1))
@@ -126,6 +156,8 @@ def run_backtest() -> pd.DataFrame:
     ens = ensemble_walk_forward(preds, components, list(range(REPORT_FROM, seasons[-1] + 1)))
     preds = pd.concat([preds, ens.drop(columns="weights")], ignore_index=True)
     db.write_table("backtest_preds", preds)
+    history.save_oos(preds, df)
+    write_miss_report(df)
 
     report = preds[preds["season"] >= REPORT_FROM]
     REPORTS_DIR.mkdir(exist_ok=True)
@@ -141,8 +173,15 @@ def run_backtest() -> pd.DataFrame:
         pd.DataFrame([closing]).to_csv(REPORTS_DIR / "closing_line_benchmark.csv", index=False, float_format="%.5f")
         log.info("closing-line benchmark: %s", closing)
 
+    feature_gate().to_csv(REPORTS_DIR / "feature_gate.csv", index=False, float_format="%.5f")
+
     _, markets = markets_backtest.run(df, list(range(REPORT_FROM, seasons[-1] + 1)))
     markets.to_csv(REPORTS_DIR / "markets_backtest.csv", index=False, float_format="%.4f")
+
+    rows = risk_mod.training_rows(df)
+    risk_report = risk_mod.walk_forward(rows, list(range(REPORT_FROM, seasons[-1] + 1)))
+    if not risk_report.empty:
+        risk_report.to_csv(REPORTS_DIR / "risk_backtest.csv", index=False, float_format="%.4f")
 
     completed_seasons = preds[preds["season"] < current_season_start()]
     weights = fit_weights(completed_seasons, components)
@@ -243,6 +282,7 @@ def load_current() -> Ensemble:
 TEXT_COLUMNS = [
     "match_id", "home", "away", "model_version", "predicted_at", "pick", "top_score",
     "top_scores", "best_label", "goals_pick", "btts_pick", "smart_label", "smart_side",
+    "risk_label", "risk_side", "risk_model",
     "home_absences", "away_absences", "result", "graded_at",
 ]
 
@@ -330,6 +370,13 @@ def predict_upcoming() -> pd.DataFrame:
         return existing
 
     model = load_current()
+    for component in model.components.values():
+        # A live model saved before the no-odds fit existed gets one now; its main fit is untouched.
+        if getattr(component, "needs_fallback", False):
+            component.fit_fallback(_completed(df))
+    no_odds = int(upcoming["book_p_h"].isna().sum())
+    if no_odds:
+        log.warning("%d of %d fixtures have no bookmaker odds; using the no-odds fit for them", no_odds, len(upcoming))
     probs = model.predict_proba(upcoming)
     dc: DixonColes = model.components["dixon_coles"]
     grids = [align_grid(g, p) for g, p in zip(dc.grids(upcoming), probs)]
@@ -343,6 +390,16 @@ def predict_upcoming() -> pd.DataFrame:
             return ""
         row = absences.loc[team]
         return row["absent_names"] if row["absent_key_players"] else ""
+
+    risk_art = load_risk()
+    risk_model = risk_art["model"] if risk_art else None
+    rver = risk_art.get("version", "none") if risk_art else "none"
+    if not existing.empty:
+        saved = existing[["match_id", *BOOK_COLS]].drop_duplicates("match_id", keep="last")
+        upcoming = upcoming.merge(saved, on="match_id", how="left", suffixes=("", "_saved"))
+        for col in BOOK_COLS:
+            upcoming[col] = upcoming[col].fillna(upcoming[f"{col}_saved"])
+        upcoming = upcoming.drop(columns=[f"{col}_saved" for col in BOOK_COLS])
 
     rows = []
     for (_, m), p, grid in zip(upcoming.iterrows(), probs, grids):
@@ -358,6 +415,9 @@ def predict_upcoming() -> pd.DataFrame:
             **markets,
         }
         row.update(freeze_market_picks(row))
+        frame = _risk_input_frame(m, pd.Series(row))
+        risk_bet = risk_mod.picks(risk_model, frame)[0]
+        row.update(freeze_risk(risk_bet, rver))
         rows.append(row)
     fresh = pd.DataFrame(rows)
     _write_log(merge_predictions(existing, fresh, _now_london()))
@@ -367,10 +427,31 @@ def predict_upcoming() -> pd.DataFrame:
 
 def merge_predictions(existing: pd.DataFrame, fresh: pd.DataFrame, now: pd.Timestamp) -> pd.DataFrame:
     """Fresh predictions replace earlier ones only for games that have not kicked off yet."""
-    fresh = fresh[pd.to_datetime(fresh["kickoff"]) > now]
+    fresh = fresh[pd.to_datetime(fresh["kickoff"]) > now].copy()
+    if not fresh.empty and not existing.empty:
+        prior = existing.set_index("match_id")
+        for idx, row in fresh.iterrows():
+            mid = row["match_id"]
+            if mid not in prior.index:
+                continue
+            old = prior.loc[mid]
+            if isinstance(old, pd.DataFrame):
+                old = old.iloc[-1]
+            for col in BOOK_COLS:
+                if col in fresh.columns and pd.isna(row[col]) and pd.notna(old.get(col)):
+                    fresh.at[idx, col] = old[col]
     kicked_off = pd.to_datetime(existing["kickoff"]) <= now
     keep = existing[kicked_off | ~existing["match_id"].isin(fresh["match_id"])]
     return pd.concat([keep, fresh], ignore_index=True) if not keep.empty else fresh.reset_index(drop=True)
+
+
+def _risk_input_frame(feat: pd.Series, log_row: pd.Series) -> pd.DataFrame:
+    """Feature row plus the frozen 1X2 probabilities and odds from the prediction log."""
+    row = feat.to_dict()
+    for col in [*history.PROBS, *BOOK_COLS]:
+        if col in log_row.index and pd.notna(log_row.get(col)):
+            row[col] = log_row[col]
+    return pd.DataFrame([row])
 
 
 def _missing_market_pick(series: pd.Series) -> pd.Series:
@@ -410,11 +491,62 @@ def backfill_market_picks(logged: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+def backfill_risk_picks(logged: pd.DataFrame, feats: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Honest Risk backfill: only rows without ``risk_model``, using a model fit before that season."""
+    if logged.empty:
+        return logged
+    out = logged.copy()
+    for col in ("risk_label", "risk_side", "risk_model"):
+        if col not in out.columns:
+            out[col] = pd.NA
+        out[col] = out[col].astype(object)
+    for col in ("risk_p", "risk_return", "risk_correct"):
+        if col not in out.columns:
+            out[col] = np.nan
+    need = _missing_market_pick(out["risk_model"])
+    if not need.any():
+        return out
+    feats = db.read_table("features") if feats is None else feats
+    feat_idx = feats.set_index("match_id")
+    train_rows = risk_mod.training_rows(feats)
+    for season in sorted(out.loc[need, "season"].dropna().unique()):
+        model = risk_mod.fit_before(train_rows, int(season))
+        stamp = f"backfill-{int(season)}"
+        for idx in out.index[need & (out["season"] == season)]:
+            mid = out.at[idx, "match_id"]
+            if mid not in feat_idx.index:
+                out.at[idx, "risk_model"] = stamp
+                continue
+            frame = _risk_input_frame(feat_idx.loc[mid], out.loc[idx])
+            bet = risk_mod.picks(model, frame)[0]
+            for key, val in freeze_risk(bet, stamp).items():
+                out.at[idx, key] = val
+    return out
+
+
+def retrain_risk() -> dict:
+    """Refit the Risk model after graded weeks; promote only if holdout hit rate does not fall."""
+    rows = risk_mod.training_rows(db.read_table("features"))
+    prev = load_risk()
+    cand = risk_mod.train_candidate(rows, prev)
+    entry = {k: v for k, v in cand.items() if k not in ("model", "probe")}
+    if cand.get("promoted") and cand.get("model") is not None:
+        version = save_risk(cand["model"], cand["probe"], meta=entry)
+        entry["version"] = version
+        log.info("risk model promoted: %s (%s)", version, cand["reason"])
+    else:
+        entry["version"] = risk_version()
+        log.info("risk model not promoted: %s", cand["reason"])
+    REPORTS_DIR.mkdir(exist_ok=True)
+    pd.DataFrame([entry]).to_csv(REPORTS_DIR / "risk_training.csv", index=False)
+    return entry
+
+
 def _settle_secondary_row(row: pd.Series) -> dict[str, float]:
     """Settle frozen secondary picks when FT score is known."""
     out = {
         "best_correct": np.nan, "goals_correct": np.nan,
-        "btts_correct": np.nan, "smart_correct": np.nan,
+        "btts_correct": np.nan, "smart_correct": np.nan, "risk_correct": np.nan,
     }
     if pd.isna(row.get("fthg")) or pd.isna(row.get("ftag")) or pd.isna(row.get("result")):
         return out
@@ -443,12 +575,17 @@ def _settle_secondary_row(row: pd.Series) -> dict[str, float]:
         hit = settle_smart_side(str(row["smart_side"]), result)
         if hit is not None:
             out["smart_correct"] = float(hit)
+
+    if not _missing_market_pick(pd.Series([row.get("risk_side")])).iloc[0]:
+        hit = settle_risk_side(str(row["risk_side"]), result)
+        if hit is not None:
+            out["risk_correct"] = float(hit)
     return out
 
 
 def _apply_secondary_grades(df: pd.DataFrame, mask: pd.Series | None = None) -> pd.DataFrame:
     out = df.copy()
-    for col in ("best_correct", "goals_correct", "btts_correct", "smart_correct"):
+    for col in ("best_correct", "goals_correct", "btts_correct", "smart_correct", "risk_correct"):
         if col not in out.columns:
             out[col] = np.nan
     rows = out.index if mask is None else out.index[mask]
@@ -462,7 +599,7 @@ def _apply_secondary_grades(df: pd.DataFrame, mask: pd.Series | None = None) -> 
 def grade() -> pd.DataFrame:
     """Attach final results to logged predictions. Matches are joined on season + teams, so a
     prediction still gets graded if the game was rescheduled to a different date."""
-    logged = backfill_market_picks(_read_log())
+    logged = backfill_risk_picks(backfill_market_picks(_read_log()))
     if logged.empty:
         return logged
     results = db.read_table("matches")[["season", "home", "away", "ftr", "fthg", "ftag"]]
@@ -484,7 +621,7 @@ def grade() -> pd.DataFrame:
         log.info("graded %d predictions", int(todo.sum()))
 
     # Settle secondary markets for any FT row missing those grades (includes GW14 backfill).
-    for col in ("best_correct", "goals_correct", "btts_correct", "smart_correct"):
+    for col in ("best_correct", "goals_correct", "btts_correct", "smart_correct", "risk_correct"):
         if col not in merged.columns:
             merged[col] = np.nan
     need_secondary = merged["result"].notna() & (
@@ -494,6 +631,11 @@ def grade() -> pd.DataFrame:
         | (
             ~_missing_market_pick(merged["smart_side"]) & merged["smart_correct"].isna()
             if "smart_side" in merged.columns
+            else False
+        )
+        | (
+            ~_missing_market_pick(merged["risk_side"]) & merged["risk_correct"].isna()
+            if "risk_side" in merged.columns
             else False
         )
     )
@@ -538,6 +680,7 @@ def track_record(logged: pd.DataFrame | None = None) -> dict:
             "btts": _binary_market_stats(done, "btts_pick", "btts_p", "btts_correct"),
             "goals": _binary_market_stats(done, "goals_pick", "goals_p", "goals_correct"),
             "smart": _binary_market_stats(done, "smart_label", "smart_model_p", "smart_correct"),
+            "risk": _binary_market_stats(done, "risk_label", "risk_p", "risk_correct"),
         },
     }
 
@@ -675,10 +818,10 @@ def promote_candidate() -> dict:
 # ---------------------------------------------------------------- one-shot
 
 def _has_new_results() -> bool:
-    history = _registry()
-    if not history or current_version() is None:
+    entries = _registry()
+    if not entries or current_version() is None:
         return True
-    last_trained = history[-1]["last_match"]
+    last_trained = entries[-1]["last_match"]
     return str(_completed(db.read_table("features"))["kickoff"].max()) != last_trained
 
 
@@ -726,9 +869,11 @@ def update(full_backtest: bool = False) -> dict:
     logged = _read_log()
     fpl_fx, _events = _fpl_tables()
     bootstrap = current_version() is None
+    risk_entry: dict = {"skipped": "match model not retrained this run"}
     if full_backtest:
         entry = retrain()
         entry = {**entry, "gate": "full_backtest"}
+        risk_entry = retrain_risk()
     else:
         ok, reason = should_retrain_end_of_gw(
             logged, fpl_fx, has_new_results=_has_new_results(), bootstrap=bootstrap,
@@ -736,11 +881,14 @@ def update(full_backtest: bool = False) -> dict:
         if ok:
             entry = retrain()
             entry = {**entry, "gate": reason}
+            risk_entry = retrain_risk()
         else:
             entry = {"skipped": reason}
             log.info("retrain skipped: %s", reason)
+            if not RISK_FILE.exists():
+                risk_entry = retrain_risk()
 
     # Predict remaining fixtures in the open GW (or the next GW once it advances).
     fresh = predict_upcoming()
     publish()
-    return {"ingested": counts, "retrain": entry, "predicted": int(len(fresh))}
+    return {"ingested": counts, "retrain": entry, "risk_retrain": risk_entry, "predicted": int(len(fresh))}
