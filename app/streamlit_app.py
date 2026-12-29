@@ -26,6 +26,7 @@ from plpred.bets import (  # noqa: E402
     frozen_risk,
     risk_empty_reason,
     select_best,
+    select_risk,
     select_btts_pick,
     select_goals_pick,
     select_smart,
@@ -569,7 +570,13 @@ def match_card(row: pd.Series, favourite: str, *, graded: bool = False) -> None:
     star = " ★" if favourite in (row["home"], row["away"]) else ""
     kickoff = _fmt_kickoff(row["kickoff"])
     best = _frozen_or_select_best(row) if has_pick and pd.notna(row.get("p_h")) else None
-    risk = frozen_risk(row) if has_pick and pd.notna(row.get("risk_model")) else None
+    if has_pick and pd.notna(row.get("risk_model")):
+        risk = frozen_risk(row)
+    elif has_pick and not graded and pd.notna(row.get("p_h")):
+        # Open fixtures predicted before Risk was frozen still get a rule-based chip.
+        risk = select_risk(row)
+    else:
+        risk = None
     smart = select_smart(row) if has_pick and pd.notna(row.get("p_h")) else None
     goals = _frozen_or_select_goals(row) if has_pick else None
     btts = _frozen_or_select_btts(row) if has_pick else None

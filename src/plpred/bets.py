@@ -298,19 +298,24 @@ def risk_empty_reason(row: Mapping[str, Any]) -> str:
     p = {side: _f(row, key) for side, key in (("H", "p_h"), ("D", "p_d"), ("A", "p_a"))}
     if any(v is None for v in p.values()):
         return "No forecast yet"
-    books = [_f(row, k) for k in ("book_p_h", "book_p_d", "book_p_a")]
-    has_book = all(b is not None for b in books)
-    expected = dict(zip(("H", "D", "A"), books)) if has_book else p
+    book = {side: _f(row, key) for side, key in (("H", "book_p_h"), ("D", "book_p_d"), ("A", "book_p_a"))}
+    has_book = all(v is not None for v in book.values())
+    expected = book if has_book else p
     underdog = "A" if expected["H"] >= expected["A"] else "H"
     headline = max(p, key=lambda s: p[s])
     band = f"{RISK_P_MIN:.0%}–{RISK_P_MAX:.0%}"
-    for side, name in (("D", "Draw"), (underdog, "underdog")):
-        if side == headline:
+    in_band = False
+    below_book = False
+    for side in ("D", underdog):
+        if side == headline or not (RISK_P_MIN <= p[side] <= RISK_P_MAX):
             continue
-        if not (RISK_P_MIN <= p[side] <= RISK_P_MAX):
-            continue
+        in_band = True
         if has_book and p[side] < book[side]:
-            return "Model below book on upset lines"
+            below_book = True
+    if below_book:
+        return "Model below book on upset lines"
+    if in_band:
+        return "No Risk pick frozen yet"
     return f"No draw/underdog at {band}"
 
 

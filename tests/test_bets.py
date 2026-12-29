@@ -14,6 +14,7 @@ from plpred.bets import (
     settle_best_label,
     settle_btts_label,
     settle_goals_label,
+    risk_empty_reason,
     settle_risk_side,
     settle_smart_side,
     smart_empty_reason,
@@ -91,6 +92,33 @@ def test_risk_none_when_no_upset_in_band():
 def test_settle_risk_side():
     assert settle_risk_side("D", "D") is True
     assert settle_risk_side("A", "H") is False
+
+
+def test_risk_empty_reason_does_not_crash_without_books():
+    row = {
+        "home": "Everton",
+        "away": "Man City",
+        "p_h": 0.3982,
+        "p_d": 0.2595,
+        "p_a": 0.3423,
+    }
+    reason = risk_empty_reason(row)
+    assert isinstance(reason, str) and reason
+
+
+def test_risk_empty_reason_when_model_below_book():
+    row = {
+        "home": "Everton",
+        "away": "Man City",
+        "p_h": 0.30,
+        "p_d": 0.40,
+        "p_a": 0.30,
+        "book_p_h": 0.45,
+        "book_p_d": 0.38,
+        "book_p_a": 0.45,
+    }
+    assert select_risk(row) is None
+    assert risk_empty_reason(row) == "Model below book on upset lines"
 
 
 def test_under15_used_when_present():
