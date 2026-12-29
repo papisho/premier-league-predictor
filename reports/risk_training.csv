@@ -1,0 +1,2 @@
+promoted,reason,n_train,last_match,picks,hit_rate,previous_hit_rate,baseline_hit_rate,version
+True,no previous risk model,3970,2026-12-27 19:00:00,135,0.3037037037037037,,0.2962962962962963,20261229T042954Z

@@ -1,7 +1,14 @@
 {
-  "fetched_at": "2026-12-28T17:22:22Z",
+  "fetched_at": "2026-12-29T04:29:56Z",
   "source": "bbc_sport_rss",
   "items": [
+    {
+      "title": "Everton owners at heart of crisis - but Moyes must also take blame",
+      "summary": "Everton's absent owners are at the heart of the club's latest crisis - but manager David Moyes cannot escape responsibility, says chief football writer Phil McNulty.",
+      "link": "https://www.bbc.co.uk/sport/football/articles/c6jrr8v1y9e5o",
+      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/5338/live/0ee6d650-02fc-11f2-996e-cb8d17a9da07.jpg",
+      "published": "2026-12-28T19:25:37Z"
+    },
     {
       "title": "McNulty's Premier League half-term report: How have teams fared so far?",
       "summary": "BBC Sport chief football writer Phil McNulty gives his verdict on every Premier League team so far this season.",
@@ -15,6 +22,13 @@
       "link": "https://www.bbc.co.uk/sport/football/articles/c6700jl72718o",
       "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/9367/live/5dfd51a0-02b7-11f2-b462-6bbda1ac84cb.png",
       "published": "2026-12-28T16:21:26Z"
+    },
+    {
+      "title": "Man Utd transfer stance could open door to Amad exit",
+      "summary": "Manchester United are open to the idea of selling Amad Diallo next month if it generates funds to bolster Mauricio Pochettino's squad.",
+      "link": "https://www.bbc.co.uk/sport/football/articles/cqzrrl5lxvlgo",
+      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/359b/live/42006d70-02e4-11f2-93fb-ad5532332e86.jpg",
+      "published": "2026-12-28T17:25:57Z"
     },
     {
       "title": "Two wins and no clean sheets in nine - Arsenal keep giving other clubs hope",
@@ -43,20 +57,6 @@
       "link": "https://www.bbc.co.uk/sport/football/articles/cqrkkej1kjmro",
       "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/c92e/live/b5dfd1d0-0245-11f2-bbe6-b9c16e1f1995.jpg",
       "published": "2026-12-27T23:01:46Z"
-    },
-    {
-      "title": "Disasi defiant, Tzolis struggles - Palace v Arsenal ratings",
-      "summary": "How Crystal Palace and Arsenal's players rated following their Premier League draw at Selhurst Park.",
-      "link": "https://www.bbc.co.uk/sport/football/articles/cr744enppxeeo",
-      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/16b6/live/d746e710-023f-11f2-83aa-1be806eb3ef7.jpg",
-      "published": "2026-12-27T21:09:17Z"
-    },
-    {
-      "title": "'I hate myself today' - Glasner 'upset' at Man Utd goals",
-      "summary": "Nottingham Forest boss Oliver Glasner says he is to blame for Manchester United's goals in Sunday's 2-0 defeat at Old Trafford.",
-      "link": "https://www.bbc.co.uk/sport/football/articles/cwx225xx1xljo",
-      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/d904/live/261fa960-0238-11f2-83aa-1be806eb3ef7.jpg",
-      "published": "2026-12-27T21:30:29Z"
     }
   ]
 }

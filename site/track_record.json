@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-28T17:22:22+00:00",
+  "generated_at": "2026-12-29T04:29:55+00:00",
   "n": 40,
   "model": {
     "n": 40,
@@ -43,6 +43,13 @@
       "mean_quoted_p": 0.44408000000000003,
       "mean_quoted_p_hits": 0.5426,
       "mean_quoted_p_misses": 0.3634727272727273
+    },
+    "risk": {
+      "n": 26,
+      "accuracy": 0.2692307692307692,
+      "mean_quoted_p": 0.2783230769230769,
+      "mean_quoted_p_hits": 0.2883857142857143,
+      "mean_quoted_p_misses": 0.27461578947368426
     }
   }
 }

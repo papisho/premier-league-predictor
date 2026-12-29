@@ -29,15 +29,15 @@ Hyperparameters were tuned on 2016-18, so these 2019+ seasons are untouched test
 <!-- RESULTS:START -->
 | Model | RPS | Log loss | Accuracy |
 |---|---|---|---|
-| Bookmaker consensus (benchmark) | 0.1985 | 0.970 | 54.2% |
-| **Ensemble (this project)** | 0.1997 | 0.977 | 53.2% |
-| Logistic regression | 0.1998 | 0.978 | 53.3% |
-| LightGBM | 0.2012 | 0.983 | 53.2% |
-| Dixon-Coles goals model | 0.2030 | 0.984 | 53.0% |
-| Elo only | 0.2049 | 0.991 | 52.6% |
-| Historical base rates | 0.2340 | 1.073 | 43.4% |
+| Bookmaker consensus (benchmark) | 0.1986 | 0.972 | 54.1% |
+| **Ensemble (this project)** | 0.1997 | 0.978 | 53.1% |
+| Logistic regression | 0.1999 | 0.980 | 53.0% |
+| LightGBM | 0.2010 | 0.983 | 53.2% |
+| Dixon-Coles goals model | 0.2028 | 0.985 | 53.0% |
+| Elo only | 0.2048 | 0.992 | 52.5% |
+| Historical base rates | 0.2338 | 1.074 | 43.4% |
 
-_2,790 matches, updated 2026-12-28._
+_2,830 matches, updated 2026-12-29._
 <!-- RESULTS:END -->
 
 ![Model comparison](reports/figures/model_rps.png)
@@ -47,10 +47,10 @@ Secondary markets, all derived from a single scoreline probability grid:
 <!-- MARKETS:START -->
 | Market | Metric | Model | Benchmark |
 |---|---|---|---|
-| Over 2.5 goals | Brier | 0.2450 | 0.2411 (bookmaker) |
-| Over 2.5 goals | Accuracy | 57.6% | 57.4% (bookmaker) |
-| Both teams score | Brier | 0.2485 | 0.2491 (historical rate) |
-| Correct score | Hit rate | 11.3% | 11.3% (always 1-1) |
+| Over 2.5 goals | Brier | 0.2450 | 0.2410 (bookmaker) |
+| Over 2.5 goals | Accuracy | 57.6% | 57.3% (bookmaker) |
+| Both teams score | Brier | 0.2486 | 0.2491 (historical rate) |
+| Correct score | Hit rate | 11.2% | 11.3% (always 1-1) |
 <!-- MARKETS:END -->
 
 ## Progress over time
@@ -63,12 +63,12 @@ worse than logistic regression and ended up with almost no ensemble weight.
 <!-- MILESTONES:START -->
 | Version | Milestone | What changed | RPS | Gap to bookmakers |
 |---|---|---|---|---|
-| v0 | Historical base rates | Always predict the long-run H/D/A frequencies | 0.2340 | +0.0355 |
-| v1 | Elo ratings | Own Elo with margin of victory, season regression, promoted-team priors | 0.2049 | +0.0064 |
-| v2 | + rolling form | Logistic regression on Elo + 5/10-game form, shots, rest days | 0.2031 | +0.0046 |
-| v3 | + market odds | Bookmaker implied probabilities as features | 0.1998 | +0.0013 |
-| v4 | Dixon-Coles (standalone) | Scoreline grid: unlocks correct score, O/U, BTTS | 0.2030 | +0.0045 |
-| v5 | Ensemble | Logistic + LightGBM + Dixon-Coles, weights from earlier seasons only | 0.1997 | +0.0012 |
+| v0 | Historical base rates | Always predict the long-run H/D/A frequencies | 0.2338 | +0.0352 |
+| v1 | Elo ratings | Own Elo with margin of victory, season regression, promoted-team priors | 0.2048 | +0.0062 |
+| v2 | + rolling form | Logistic regression on Elo + 5/10-game form, shots, rest days | 0.2031 | +0.0045 |
+| v3 | + market odds | Bookmaker implied probabilities as features | 0.1999 | +0.0013 |
+| v4 | Dixon-Coles (standalone) | Scoreline grid: unlocks correct score, O/U, BTTS | 0.2028 | +0.0042 |
+| v5 | Ensemble | Logistic + LightGBM + Dixon-Coles, weights from earlier seasons only | 0.1997 | +0.0011 |
 <!-- MILESTONES:END -->
 
 ![Development progress](reports/figures/progress_milestones.png)

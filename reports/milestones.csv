@@ -1,7 +1,7 @@
 version,milestone,change,rps,accuracy,gap_to_bookmaker
-v0,Historical base rates,Always predict the long-run H/D/A frequencies,0.23396,0.43405,0.03547
-v1,Elo ratings,"Own Elo with margin of victory, season regression, promoted-team priors",0.20485,0.52581,0.00636
-v2,+ rolling form,"Logistic regression on Elo + 5/10-game form, shots, rest days",0.20309,0.52760,0.00460
-v3,+ market odds,Bookmaker implied probabilities as features,0.19979,0.53297,0.00130
-v4,Dixon-Coles (standalone),"Scoreline grid: unlocks correct score, O/U, BTTS",0.20298,0.53011,0.00449
-v5,Ensemble,"Logistic + LightGBM + Dixon-Coles, weights from earlier seasons only",0.19968,0.53190,0.00119
+v0,Historical base rates,Always predict the long-run H/D/A frequencies,0.23378,0.43357,0.03516
+v1,Elo ratings,"Own Elo with margin of victory, season regression, promoted-team priors",0.20484,0.52544,0.00622
+v2,+ rolling form,"Logistic regression on Elo + 5/10-game form, shots, rest days",0.20312,0.52580,0.00450
+v3,+ market odds,Bookmaker implied probabilities as features,0.19989,0.53039,0.00127
+v4,Dixon-Coles (standalone),"Scoreline grid: unlocks correct score, O/U, BTTS",0.20281,0.52968,0.00419
+v5,Ensemble,"Logistic + LightGBM + Dixon-Coles, weights from earlier seasons only",0.19968,0.53145,0.00106
