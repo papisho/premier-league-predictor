@@ -37,7 +37,7 @@ Hyperparameters were tuned on 2016-18, so these 2019+ seasons are untouched test
 | Elo only | 0.2048 | 0.992 | 52.5% |
 | Historical base rates | 0.2338 | 1.074 | 43.4% |
 
-_2,830 matches, updated 2026-12-29._
+_2,830 matches, updated 2026-12-30._
 <!-- RESULTS:END -->
 
 ![Model comparison](reports/figures/model_rps.png)
@@ -76,7 +76,7 @@ worse than logistic regression and ended up with almost no ensemble weight.
 ### Since going live
 
 <!-- LIVE:START -->
-**40 graded predictions**, all published before kickoff. Model RPS 0.2048 vs bookmakers 0.2002 (0.0046 behind the market); accuracy 47.5% vs 48.7%.
+**43 graded predictions**, all published before kickoff. Model RPS 0.2018 vs bookmakers 0.1969 (0.0049 behind the market); accuracy 46.5% vs 47.6%.
 
 ![Live track record](reports/figures/live_track_record.png)
 <!-- LIVE:END -->

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T15:30:50+00:00",
+  "generated_at": "2026-12-30T14:47:31+00:00",
   "season": 2026,
   "open_gameweek": 18,
   "predicted_gameweek": 18,
@@ -2338,6 +2338,17 @@
           "book_p_a": 0.5268,
           "home_absences": "McBurnie, Coyle, Gourna-Douath, Iroegbunam, Stroud",
           "away_absences": "Aaronson",
+          "result": "A",
+          "fthg": 0.0,
+          "ftag": 5.0,
+          "correct": 1.0,
+          "rps": 0.1432,
+          "book_rps": 0.1333,
+          "book_correct": 1.0,
+          "best_correct": 0.0,
+          "goals_correct": 0.0,
+          "btts_correct": 1.0,
+          "risk_correct": 0.0,
           "model_version": "20261228T023012Z",
           "predicted_at": "2026-12-29T15:30:50+00:00"
         },
@@ -2377,6 +2388,16 @@
           "book_p_d": 0.2766,
           "book_p_a": 0.423,
           "away_absences": "Dunk, Yalcouy\u00e9",
+          "result": "D",
+          "fthg": 1.0,
+          "ftag": 1.0,
+          "correct": 0.0,
+          "rps": 0.1425,
+          "book_rps": 0.1346,
+          "book_correct": 0.0,
+          "best_correct": 1.0,
+          "goals_correct": 1.0,
+          "btts_correct": 1.0,
           "model_version": "20261228T023012Z",
           "predicted_at": "2026-12-29T15:30:50+00:00"
         },
@@ -2420,6 +2441,17 @@
           "book_p_d": 0.2218,
           "book_p_a": 0.5915,
           "home_absences": "Grealish",
+          "result": "D",
+          "fthg": 0.0,
+          "ftag": 0.0,
+          "correct": 0.0,
+          "rps": 0.1989,
+          "book_rps": 0.1924,
+          "book_correct": 0.0,
+          "best_correct": 1.0,
+          "goals_correct": 0.0,
+          "btts_correct": 0.0,
+          "risk_correct": 0.0,
           "model_version": "20261228T023012Z",
           "predicted_at": "2026-12-29T15:30:50+00:00"
         },
@@ -2465,7 +2497,7 @@
           "home_absences": "Awoniyi",
           "away_absences": "Jensen, Schuster",
           "model_version": "20261228T023012Z",
-          "predicted_at": "2026-12-29T15:30:50+00:00"
+          "predicted_at": "2026-12-30T14:47:31+00:00"
         },
         {
           "match_id": "20261230_Crystal Palace_Bournemouth",
@@ -2514,7 +2546,7 @@
           "home_absences": "Mateta, Timber",
           "away_absences": "Truffert",
           "model_version": "20261228T023012Z",
-          "predicted_at": "2026-12-29T15:30:50+00:00"
+          "predicted_at": "2026-12-30T14:47:31+00:00"
         },
         {
           "match_id": "20261230_Fulham_Arsenal",
@@ -2554,7 +2586,7 @@
           "home_absences": "King, Bobb",
           "away_absences": "Saka",
           "model_version": "20261228T023012Z",
-          "predicted_at": "2026-12-29T15:30:50+00:00"
+          "predicted_at": "2026-12-30T14:47:31+00:00"
         },
         {
           "match_id": "20261230_Man United_Sunderland",
@@ -2602,7 +2634,7 @@
           "book_p_a": 0.1752,
           "away_absences": "N.Angulo, Xhaka, Brobbey, Meunier",
           "model_version": "20261228T023012Z",
-          "predicted_at": "2026-12-29T15:30:50+00:00"
+          "predicted_at": "2026-12-30T14:47:31+00:00"
         },
         {
           "match_id": "20261230_Newcastle_Nott'm Forest",
@@ -2644,7 +2676,7 @@
           "book_p_d": 0.2689,
           "book_p_a": 0.2777,
           "model_version": "20261228T023012Z",
-          "predicted_at": "2026-12-29T15:30:50+00:00"
+          "predicted_at": "2026-12-30T14:47:31+00:00"
         },
         {
           "match_id": "20261230_Aston Villa_Liverpool",
@@ -2688,7 +2720,7 @@
           "home_absences": "Gomes",
           "away_absences": "Kerkez",
           "model_version": "20261228T023012Z",
-          "predicted_at": "2026-12-29T15:30:50+00:00"
+          "predicted_at": "2026-12-30T14:47:31+00:00"
         },
         {
           "match_id": "20261230_Ipswich_Chelsea",
@@ -2728,7 +2760,7 @@
           "home_absences": "Palacios",
           "away_absences": "Emegha, Hato",
           "model_version": "20261228T023012Z",
-          "predicted_at": "2026-12-29T15:30:50+00:00"
+          "predicted_at": "2026-12-30T14:47:31+00:00"
         }
       ]
     },
