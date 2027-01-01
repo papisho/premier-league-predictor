@@ -1,5 +1,5 @@
 rule,matches,picks,hit_rate,mean_model_p,draw_share,profit_per_unit
-learned,2830,1420,0.2683,0.2838,0.6113,-0.0143
-highest model probability,2830,1420,0.2725,0.2857,0.5789,-0.0057
-always the draw,2830,1420,0.2697,0.2660,1.0000,-0.0140
-always the underdog,2830,1420,0.2676,0.2673,0.0000,-0.0042
+learned,2840,1424,0.2704,0.2834,0.6096,-0.0127
+highest model probability,2840,1424,0.2704,0.2854,0.5864,-0.0194
+always the draw,2840,1424,0.2669,0.2660,1.0000,-0.0238
+always the underdog,2840,1424,0.2683,0.2679,0.0000,-0.0089
