@@ -1,7 +1,14 @@
 {
-  "fetched_at": "2027-01-01T13:32:13Z",
+  "fetched_at": "2027-01-01T15:28:40Z",
   "source": "bbc_sport_rss",
   "items": [
+    {
+      "title": "Now not the time for Shaw and Maguire contract talks - Pochettino",
+      "summary": "Manchester United boss Mauricio Pochettino praises Harry Maguire and Luke Shaw, but says contract talks are not a priority at the moment.",
+      "link": "https://www.bbc.co.uk/sport/football/articles/c6geenzn487zo",
+      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/f5b4/live/1ea6b5f0-0519-11f2-b462-6bbda1ac84cb.jpg",
+      "published": "2027-01-01T14:09:28Z"
+    },
     {
       "title": "We discussed following legends - Maresca on Moyes chat",
       "summary": "Manchester City manager Enzo Maresca says he spoke to Everton counterpart David Moyes about the challenge of succeeding a club legend , admitting it is \"very difficult to do better\" than predecessor Pep Guardiola.",
@@ -50,13 +57,6 @@
       "link": "https://www.bbc.co.uk/sport/football/articles/cvlyyw1zk193o",
       "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/7cb3/live/a972b8f0-0505-11f2-857b-116d6e26972c.jpg",
       "published": "2026-12-31T12:00:37Z"
-    },
-    {
-      "title": "Arsenal's Dowman signs first professional contract",
-      "summary": "Max Dowman signs his first professional contract at Arsenal with the deal running until 2029.",
-      "link": "https://www.bbc.co.uk/sport/football/articles/crq55z5j50vjo",
-      "image": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/e9bd/live/13a2e400-044a-11f2-b2f2-99ab563de293.jpg",
-      "published": "2026-12-31T12:01:21Z"
     }
   ]
 }
