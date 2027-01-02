@@ -1,5 +1,5 @@
 {
-  "generated_at": "2027-01-01T15:28:40+00:00",
+  "generated_at": "2027-01-02T14:10:04+00:00",
   "season": 2026,
   "open_gameweek": 19,
   "predicted_gameweek": 19,
@@ -2890,6 +2890,18 @@
           "book_p_h": 0.5238,
           "book_p_d": 0.2679,
           "book_p_a": 0.2083,
+          "result": "H",
+          "fthg": 3.0,
+          "ftag": 1.0,
+          "correct": 1.0,
+          "rps": 0.1714,
+          "book_rps": 0.1351,
+          "book_correct": 1.0,
+          "best_correct": 0.0,
+          "goals_correct": 0.0,
+          "btts_correct": 0.0,
+          "smart_correct": 0.0,
+          "risk_correct": 0.0,
           "model_version": "20270101T133210Z",
           "predicted_at": "2027-01-01T15:28:39+00:00"
         },
@@ -2973,10 +2985,9 @@
           "book_p_h": 0.8103,
           "book_p_d": 0.1235,
           "book_p_a": 0.0662,
-          "home_absences": "Saka",
           "away_absences": "Palacios",
           "model_version": "20270101T133210Z",
-          "predicted_at": "2027-01-01T15:28:39+00:00"
+          "predicted_at": "2027-01-02T14:10:03+00:00"
         },
         {
           "match_id": "20270102_Brentford_Crystal Palace",
@@ -3020,7 +3031,7 @@
           "home_absences": "Jensen",
           "away_absences": "Kamada, Mateta",
           "model_version": "20270101T133210Z",
-          "predicted_at": "2027-01-01T15:28:39+00:00"
+          "predicted_at": "2027-01-02T14:10:03+00:00"
         },
         {
           "match_id": "20270102_Liverpool_Coventry",
@@ -3060,7 +3071,7 @@
           "home_absences": "Virgil",
           "away_absences": "Awoniyi",
           "model_version": "20270101T133210Z",
-          "predicted_at": "2027-01-01T15:28:39+00:00"
+          "predicted_at": "2027-01-02T14:10:03+00:00"
         },
         {
           "match_id": "20270102_Nott'm Forest_Fulham",
@@ -3104,7 +3115,7 @@
           "home_absences": "Ndoye",
           "away_absences": "King, Bobb",
           "model_version": "20270101T133210Z",
-          "predicted_at": "2027-01-01T15:28:39+00:00"
+          "predicted_at": "2027-01-02T14:10:03+00:00"
         },
         {
           "match_id": "20270102_Sunderland_Hull",
@@ -3148,7 +3159,7 @@
           "home_absences": "Xhaka, Brobbey",
           "away_absences": "McBurnie, Mendy, Iroegbunam",
           "model_version": "20270101T133210Z",
-          "predicted_at": "2027-01-01T15:28:39+00:00"
+          "predicted_at": "2027-01-02T14:10:03+00:00"
         },
         {
           "match_id": "20270102_Bournemouth_Aston Villa",
@@ -3197,7 +3208,7 @@
           "home_absences": "Christie",
           "away_absences": "Mings",
           "model_version": "20270101T133210Z",
-          "predicted_at": "2027-01-01T15:28:39+00:00"
+          "predicted_at": "2027-01-02T14:10:03+00:00"
         },
         {
           "match_id": "20270103_Chelsea_Newcastle",
@@ -3241,7 +3252,7 @@
           "home_absences": "Emegha",
           "away_absences": "Burn",
           "model_version": "20270101T133210Z",
-          "predicted_at": "2027-01-01T15:28:39+00:00"
+          "predicted_at": "2027-01-02T14:10:03+00:00"
         },
         {
           "match_id": "20270103_Man City_Tottenham",
@@ -3285,7 +3296,7 @@
           "book_p_a": 0.2045,
           "away_absences": "Marmoush",
           "model_version": "20270101T133210Z",
-          "predicted_at": "2027-01-01T15:28:39+00:00"
+          "predicted_at": "2027-01-02T14:10:03+00:00"
         }
       ]
     },
